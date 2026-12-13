@@ -14,7 +14,11 @@
     "vite": "^6.3.5",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "lucide-react": "^0.468.0"
+    "lucide-react": "^0.468.0",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/android": "^7.6.11"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "@capacitor/cli": "^7.6.11"
+  }
 }
