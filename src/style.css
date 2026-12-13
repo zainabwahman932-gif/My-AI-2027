@@ -1,0 +1,258 @@
+
+import React, { useState, useRef } from "react";
+import {
+  BrainCircuit, Sparkles, MessageSquare, Image,
+  Code2, Globe, Mic, Send, Plus, Menu,
+  Settings, Orbit, Zap, Paperclip, X,
+  ArrowUpRight, Layers, Compass
+} from "lucide-react";
+
+export default function App() {
+  const [page, setPage] = useState("home");
+  const [message, setMessage] = useState("");
+  const [messages, setMessages] = useState([]);
+  const [sidebar, setSidebar] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const input = useRef(null);
+
+  const modules = [
+    { name: "Neural Chat", desc: "عقل اصطناعي للمحادثة", icon: BrainCircuit, id: "chat" },
+    { name: "Dream Studio", desc: "حوّل خيالك إلى صور", icon: Image, id: "images" },
+    { name: "Code Matrix", desc: "مختبر البرمجة الذكي", icon: Code2, id: "code" },
+    { name: "Omni Search", desc: "اكتشف العالم بذكاء", icon: Globe, id: "search" }
+  ];
+
+  function newChat() {
+    setMessages([]);
+    setPage("home");
+    setMessage("");
+    setLoading(false);
+  }
+
+  function sendMessage(e) {
+    e?.preventDefault();
+    if (!message.trim() || loading) return;
+
+    const text = message.trim();
+    setMessages(prev => [...prev, { role: "user", content: text }]);
+    setMessage("");
+    setPage("chat");
+    setLoading(true);
+
+    // سيتم استبدال هذا الرد التجريبي بمحرك AI حقيقي
+    setTimeout(() => {
+      setMessages(prev => [...prev, {
+        role: "assistant",
+        content: "وصلت فكرتك إلى NEXUS بنجاح. نحن نجهز الآن محرك الذكاء الاصطناعي الحقيقي للإجابة عن أسئلتك."
+      }]);
+      setLoading(false);
+    }, 800);
+  }
+
+  return (
+    <div className="nexus-app" dir="rtl">
+
+      {sidebar && (
+        <div className="sidebar-overlay" onClick={() => setSidebar(false)}>
+          <aside className="nexus-sidebar" onClick={e => e.stopPropagation()}>
+            <div className="side-brand">
+              <div className="mini-core"><Orbit /></div>
+              <div>
+                <strong>MY AI</strong>
+                <span>NEXUS 2027</span>
+              </div>
+              <button onClick={() => setSidebar(false)}><X /></button>
+            </div>
+
+            <button className="side-new" onClick={newChat}>
+              <Plus size={18}/> محادثة جديدة
+            </button>
+
+            <p className="side-caption">YOUR DIMENSION</p>
+
+            {modules.map(item => {
+              const Icon = item.icon;
+              return (
+                <button className="side-item" key={item.id}
+                  onClick={() => {
+                    setPage(item.id);
+                    setSidebar(false);
+                  }}>
+                  <Icon size={19}/>
+                  <span>{item.name}</span>
+                </button>
+              );
+            })}
+
+            <div className="side-footer">
+              <Settings size={18}/>
+              <span>إعدادات النظام</span>
+            </div>
+          </aside>
+        </div>
+      )}
+
+      <header className="nexus-header">
+        <button className="header-button" onClick={() => setSidebar(true)}>
+          <Menu size={21}/>
+        </button>
+
+        <div className="header-logo">
+          <div className="mini-core"><Orbit size={19}/></div>
+          <div>
+            <strong>MY AI</strong>
+            <span>NEXUS</span>
+          </div>
+        </div>
+
+        <div className="system-status">
+          <span className="status-light"/>
+          SYSTEM READY
+        </div>
+
+        <button className="header-button" onClick={newChat}>
+          <Plus size={21}/>
+        </button>
+      </header>
+
+      <main className="nexus-main">
+
+        {page === "home" && (
+          <section className="nexus-home">
+
+            <div className="hero-orbit">
+              <div className="orbit-ring ring-one"/>
+              <div className="orbit-ring ring-two"/>
+              <div className="orbit-ring ring-three"/>
+
+              <div className="core-glow">
+                <div className="core-inner">
+                  <BrainCircuit size={55}/>
+                </div>
+              </div>
+
+              <span className="orbit-dot dot-one"/>
+              <span className="orbit-dot dot-two"/>
+              <span className="orbit-dot dot-three"/>
+            </div>
+
+            <div className="hero-label">
+              <Sparkles size={14}/>
+              THE NEXT INTELLIGENCE
+            </div>
+
+            <h1 className="hero-title">
+              ادخل إلى <span>المستقبل</span>
+            </h1>
+
+            <p className="hero-description">
+              مساحة جديدة للتفكير والإبداع.
+              <br/>
+              فكرتك هي بداية كل شيء.
+            </p>
+
+            <div className="module-grid">
+              {modules.map((item, index) => {
+                const Icon = item.icon;
+                return (
+                  <button className="module-card"
+                    key={item.id}
+                    style={{"--delay": `${index * 100}ms`}}
+                    onClick={() => setPage(item.id)}>
+                    <div className="module-icon">
+                      <Icon size={23}/>
+                    </div>
+                    <div className="module-info">
+                      <strong>{item.name}</strong>
+                      <span>{item.desc}</span>
+                    </div>
+                    <ArrowUpRight size={17} className="module-arrow"/>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="home-footer">
+              <span>DESIGNED FOR THE FUTURE</span>
+              <span>VERSION 2027.01</span>
+            </div>
+          </section>
+        )}
+
+        {page === "chat" && (
+          <section className="chat-page">
+            <div className="page-heading">
+              <BrainCircuit/>
+              <div>
+                <h2>NEURAL CHAT</h2>
+                <span>مساحة التفكير الذكي</span>
+              </div>
+            </div>
+
+            <div className="chat-history">
+              {messages.map((msg, i) => (
+                <div className={`nexus-message ${msg.role}`} key={i}>
+                  <span>{msg.role === "user" ? "YOU" : "NEXUS AI"}</span>
+                  <p>{msg.content}</p>
+                </div>
+              ))}
+              {loading && <div className="thinking"><span/> NEXUS THINKING...</div>}
+            </div>
+          </section>
+        )}
+
+        {page !== "home" && page !== "chat" && (
+          <section className="module-page">
+            <div className="module-page-icon">
+              {(() => {
+                const item = modules.find(m => m.id === page);
+                const Icon = item?.icon || Layers;
+                return <Icon size={40}/>;
+              })()}
+            </div>
+            <h2>{modules.find(m => m.id === page)?.name}</h2>
+            <p>{modules.find(m => m.id === page)?.desc}</p>
+            <div className="coming-soon">MODULE INITIALIZING</div>
+            <button className="back-home" onClick={() => setPage("home")}>
+              <Compass size={17}/> العودة للرئيسية
+            </button>
+          </section>
+        )}
+
+      </main>
+
+      <footer className="nexus-composer">
+        <form className="nexus-input-box" onSubmit={sendMessage}>
+          <textarea
+            ref={input}
+            rows="1"
+            value={message}
+            onChange={e => setMessage(e.target.value)}
+            placeholder="اكتب فكرتك... ودع NEXUS يكتشفها"
+            onKeyDown={e => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+              }
+            }}
+          />
+
+          <div className="input-actions">
+            <div>
+              <button type="button" className="input-icon"><Paperclip size={19}/></button>
+              <button type="button" className="input-icon"><Mic size={19}/></button>
+              <span className="input-mode"><Zap size={13}/> NEXUS MODE</span>
+            </div>
+
+            <button className="send-message" type="submit"
+              disabled={!message.trim() || loading}>
+              <Send size={19}/>
+            </button>
+          </div>
+        </form>
+        <p className="composer-caption">MY AI NEXUS · A NEW DIMENSION OF INTELLIGENCE</p>
+      </footer>
+
+    </div>
+  );
+}
