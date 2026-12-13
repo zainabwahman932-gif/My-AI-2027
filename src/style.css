@@ -1,258 +1,868 @@
 
-import React, { useState, useRef } from "react";
-import {
-  BrainCircuit, Sparkles, MessageSquare, Image,
-  Code2, Globe, Mic, Send, Plus, Menu,
-  Settings, Orbit, Zap, Paperclip, X,
-  ArrowUpRight, Layers, Compass
-} from "lucide-react";
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap');
 
-export default function App() {
-  const [page, setPage] = useState("home");
-  const [message, setMessage] = useState("");
-  const [messages, setMessages] = useState([]);
-  const [sidebar, setSidebar] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const input = useRef(null);
+:root {
+  font-family: 'Cairo', sans-serif;
+  color-scheme: dark;
+  background: #070710;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+}
 
-  const modules = [
-    { name: "Neural Chat", desc: "عقل اصطناعي للمحادثة", icon: BrainCircuit, id: "chat" },
-    { name: "Dream Studio", desc: "حوّل خيالك إلى صور", icon: Image, id: "images" },
-    { name: "Code Matrix", desc: "مختبر البرمجة الذكي", icon: Code2, id: "code" },
-    { name: "Omni Search", desc: "اكتشف العالم بذكاء", icon: Globe, id: "search" }
-  ];
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
 
-  function newChat() {
-    setMessages([]);
-    setPage("home");
-    setMessage("");
-    setLoading(false);
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  background: #070710;
+}
+
+button, textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.nexus-app {
+  --bg: #070710;
+  --panel: #10101c;
+  --panel2: #171626;
+  --text: #f4f0ff;
+  --muted: #85829f;
+  --purple: #a17aff;
+  --blue: #56a7ff;
+  --cyan: #55e8ed;
+  --border: rgba(176,150,255,.13);
+
+  position: relative;
+  min-height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  color: var(--text);
+  background:
+    radial-gradient(ellipse at 50% 20%,#39206a26,transparent 42%),
+    radial-gradient(ellipse at 90% 75%,#133d7b18,transparent 35%),
+    var(--bg);
+}
+
+.nexus-app::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: .16;
+  background-image:
+    radial-gradient(#b8a2ff 1px,transparent 1px);
+  background-size: 38px 38px;
+  mask-image: linear-gradient(to bottom,black,transparent 85%);
+}
+
+.nexus-header {
+  position: relative;
+  z-index: 5;
+  width: 100%;
+  height: 76px;
+  min-height: 76px;
+  padding: 0 6%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  background: #090914bd;
+  backdrop-filter: blur(25px);
+}
+
+.header-logo {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-left: auto;
+  margin-right: 15px;
+}
+
+.header-logo strong,
+.header-logo span {
+  display: block;
+}
+
+.header-logo strong {
+  font-size: 17px;
+  font-weight: 900;
+  letter-spacing: 2px;
+}
+
+.header-logo span {
+  color: var(--purple);
+  font-size: 9px;
+  letter-spacing: 4px;
+  font-weight: 800;
+}
+
+.mini-core {
+  width: 39px;
+  height: 39px;
+  display: grid;
+  place-items: center;
+  color: white;
+  border-radius: 13px;
+  background: linear-gradient(140deg,#8f6aff,#367de8);
+  box-shadow: 0 0 22px #8864ff70;
+}
+
+.header-button {
+  width: 39px;
+  height: 39px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #ffffff08;
+  color: #c3b7ff;
+  transition: .25s;
+}
+
+.header-button:hover {
+  background: #8c69ff25;
+  border-color: var(--purple);
+  transform: translateY(-2px);
+}
+
+.system-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #a9a3c0;
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+
+.status-light {
+  width: 7px;
+  height: 7px;
+  background: #50e7bb;
+  border-radius: 50%;
+  box-shadow: 0 0 12px #50e7bb;
+  animation: statusPulse 2s infinite;
+}
+
+@keyframes statusPulse {
+  50% { opacity: .35; box-shadow: 0 0 3px #50e7bb; }
+}
+
+.nexus-main {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  padding: 25px 20px 15px;
+}
+
+.nexus-home {
+  width: 100%;
+  max-width: 790px;
+  margin: auto;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+  padding: 15px 0 10px;
+}
+
+.hero-orbit {
+  width: 210px;
+  height: 210px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin-bottom: 19px;
+}
+
+.core-glow {
+  width: 105px;
+  height: 105px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 35% 25%,#e4d5ff,#9770f9 35%,#344fba 70%,#121b43);
+  box-shadow:
+    0 0 25px #9670ff,
+    0 0 70px #7853ff90,
+    0 0 120px #437dff45,
+    inset 0 0 18px #ffffff90;
+  animation: coreFloat 5s ease-in-out infinite;
+  z-index: 2;
+}
+
+.core-inner {
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  color: white;
+  border-radius: 50%;
+  background: linear-gradient(145deg,#b89aff,#3f62bd);
+  box-shadow: inset 0 0 20px #ffffff40;
+}
+
+.orbit-ring {
+  position: absolute;
+  border: 1px solid #a58bff35;
+  border-radius: 50%;
+  transform-style: preserve-3d;
+}
+
+.ring-one {
+  width: 145px;
+  height: 145px;
+  border-right-color: #9d80ff;
+  animation: orbitOne 9s linear infinite;
+}
+
+.ring-two {
+  width: 185px;
+  height: 85px;
+  border-color: #58d8ef65;
+  transform: rotate(-35deg);
+  animation: orbitTwo 12s linear infinite;
+}
+
+.ring-three {
+  width: 205px;
+  height: 205px;
+  border-style: dashed;
+  border-color: #8161d72c;
+  animation: orbitOne 28s linear infinite reverse;
+}
+
+.orbit-dot {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  z-index: 3;
+}
+
+.dot-one {
+  top: 18px;
+  right: 42px;
+  background: var(--cyan);
+  box-shadow: 0 0 15px var(--cyan);
+}
+
+.dot-two {
+  bottom: 22px;
+  left: 33px;
+  background: var(--purple);
+  box-shadow: 0 0 15px var(--purple);
+}
+
+.dot-three {
+  top: 100px;
+  left: 0;
+  width: 5px;
+  height: 5px;
+  background: white;
+  box-shadow: 0 0 12px white;
+}
+
+@keyframes orbitOne {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes orbitTwo {
+  to { transform: rotate(325deg); }
+}
+
+@keyframes coreFloat {
+  0%,100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-8px) scale(1.04); }
+}
+
+.hero-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #ae91ff;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  margin-bottom: 15px;
+}
+
+.hero-title {
+  font-size: clamp(33px,6vw,56px);
+  font-weight: 900;
+  line-height: 1.5;
+  letter-spacing: -1.5px;
+}
+
+.hero-title span {
+  background: linear-gradient(100deg,#c4a8ff,#8581ff,#55d8f3);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+
+.hero-description {
+  color: #9691ac;
+  font-size: 13px;
+  line-height: 2.2;
+  margin-top: 9px;
+  margin-bottom: 30px;
+}
+
+.module-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 12px;
+}
+
+.module-card {
+  position: relative;
+  min-height: 91px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px;
+  text-align: right;
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  color: var(--text);
+  background:
+    linear-gradient(135deg,#ffffff0a,#ffffff02),
+    #11111e;
+  backdrop-filter: blur(20px);
+  transition: .3s;
+  animation: cardEnter .7s both;
+  animation-delay: var(--delay);
+  overflow: hidden;
+}
+
+.module-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: linear-gradient(120deg,#9874ff16,#4ed8f014);
+  transition: .3s;
+}
+
+.module-card:hover {
+  border-color: #a185ff80;
+  transform: translateY(-5px);
+  box-shadow: 0 10px 35px #7251ec1e;
+}
+
+.module-card:hover::before {
+  opacity: 1;
+}
+
+@keyframes cardEnter {
+  from { opacity: 0; transform: translateY(15px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.module-icon {
+  position: relative;
+  z-index: 1;
+  width: 45px;
+  height: 45px;
+  min-width: 45px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #ad91ff30;
+  border-radius: 14px;
+  color: #c0aaff;
+  background: linear-gradient(135deg,#a27aff24,#4c8bff16);
+}
+
+.module-info {
+  position: relative;
+  z-index: 1;
+  flex: 1;
+}
+
+.module-info strong,
+.module-info span {
+  display: block;
+}
+
+.module-info strong {
+  font-size: 12px;
+  letter-spacing: .5px;
+  direction: ltr;
+  text-align: right;
+}
+
+.module-info span {
+  margin-top: 5px;
+  color: #817d9d;
+  font-size: 10px;
+}
+
+.module-arrow {
+  position: relative;
+  z-index: 1;
+  color: #77708f;
+}
+
+.home-footer {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  margin-top: 29px;
+  color: #59546f;
+  font-size: 8px;
+  letter-spacing: 2px;
+}
+
+.nexus-composer {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 810px;
+  margin: 0 auto;
+  padding: 12px 20px 19px;
+}
+
+.nexus-input-box {
+  border: 1px solid #9d7bff45;
+  border-radius: 19px;
+  padding: 13px 15px;
+  background:
+    linear-gradient(140deg,#a27cff0d,#3c9cff08),
+    #11111e;
+  box-shadow: 0 0 35px #8764ff0b;
+  transition: .3s;
+}
+
+.nexus-input-box:focus-within {
+  border-color: #a98cff;
+  box-shadow: 0 0 0 3px #9573ff15,0 0 35px #8764ff18;
+}
+
+.nexus-input-box textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 43px;
+  max-height: 130px;
+  border: none;
+  outline: none;
+  color: white;
+  background: transparent;
+  padding: 9px 5px;
+  font-size: 13px;
+}
+
+.nexus-input-box textarea::placeholder {
+  color: #77738f;
+}
+
+.input-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.input-actions > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.input-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #9289b4;
+  transition: .2s;
+}
+
+.input-icon:hover {
+  color: white;
+  background: #ffffff12;
+}
+
+.input-mode {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 9px;
+  border-radius: 20px;
+  color: #b49bff;
+  background: #9871ff16;
+  font-size: 8px;
+  letter-spacing: 1px;
+}
+
+.send-message {
+  width: 39px;
+  height: 39px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 12px;
+  color: white;
+  background: linear-gradient(135deg,#a17bff,#477ff5);
+  box-shadow: 0 4px 18px #8660ff50;
+  transition: .2s;
+}
+
+.send-message:hover {
+  transform: scale(1.07);
+}
+
+.send-message:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+
+.composer-caption {
+  text-align: center;
+  color: #57516c;
+  font-size: 8px;
+  letter-spacing: 2px;
+  margin-top: 11px;
+}
+
+.sidebar-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: #0009;
+  backdrop-filter: blur(5px);
+  animation: fadeIn .2s;
+}
+
+.nexus-sidebar {
+  width: min(300px,85vw);
+  height: 100%;
+  padding: 23px 17px;
+  background: #11111e;
+  border-left: 1px solid var(--border);
+  box-shadow: 0 0 60px #0009;
+  animation: slideIn .25s;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideIn {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+.side-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 35px;
+}
+
+.side-brand div:nth-child(2) {
+  flex: 1;
+}
+
+.side-brand strong,
+.side-brand span {
+  display: block;
+}
+
+.side-brand strong {
+  font-size: 16px;
+}
+
+.side-brand span {
+  color: var(--purple);
+  font-size: 9px;
+  letter-spacing: 3px;
+}
+
+.side-brand button {
+  border: 0;
+  background: transparent;
+  color: #aaa0c7;
+}
+
+.side-new {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #a27bff55;
+  border-radius: 12px;
+  color: white;
+  background: #9872ff1c;
+}
+
+.side-caption {
+  margin: 32px 8px 13px;
+  color: #706a89;
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+
+.side-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 14px 11px;
+  margin-bottom: 5px;
+  border: 0;
+  border-radius: 11px;
+  text-align: right;
+  color: #b5accd;
+  background: transparent;
+  font-size: 12px;
+  transition: .2s;
+}
+
+.side-item:hover {
+  color: white;
+  background: #ffffff0c;
+}
+
+.side-footer {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 40px;
+  padding: 15px 10px;
+  border-top: 1px solid var(--border);
+  color: #8d85a8;
+  font-size: 12px;
+}
+
+.chat-page, .module-page {
+  width: 100%;
+  max-width: 760px;
+  margin: auto;
+}
+
+.page-heading {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  background: #ffffff08;
+}
+
+.page-heading > svg {
+  color: #b69aff;
+  width: 34px;
+  height: 34px;
+}
+
+.page-heading h2 {
+  font-size: 14px;
+  letter-spacing: 2px;
+}
+
+.page-heading span {
+  color: #85809d;
+  font-size: 11px;
+}
+
+.chat-history {
+  padding: 25px 10px;
+}
+
+.nexus-message {
+  margin-bottom: 24px;
+}
+
+.nexus-message > span {
+  color: #b69aff;
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+
+.nexus-message p {
+  margin-top: 8px;
+  line-height: 2;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.nexus-message.user p {
+  display: inline-block;
+  padding: 12px 15px;
+  border-radius: 14px;
+  background: #ffffff0b;
+}
+
+.thinking {
+  color: #b69aff;
+  font-size: 11px;
+  animation: statusPulse 1s infinite;
+}
+
+.module-page {
+  text-align: center;
+  padding: 35px 15px;
+}
+
+.module-page-icon {
+  width: 95px;
+  height: 95px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 23px;
+  border: 1px solid #a27bff55;
+  border-radius: 28px;
+  color: #c1a7ff;
+  background: #9672ff17;
+  box-shadow: 0 0 50px #8861ff20;
+}
+
+.module-page h2 {
+  font-size: 25px;
+  letter-spacing: 2px;
+}
+
+.module-page p {
+  color: #8d87a7;
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.coming-soon {
+  display: inline-block;
+  margin: 28px 0;
+  padding: 9px 15px;
+  border: 1px solid #a17bff44;
+  border-radius: 30px;
+  color: #b69aff;
+  background: #a17bff10;
+  font-size: 9px;
+  letter-spacing: 2px;
+}
+
+.back-home {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: auto;
+  padding: 11px 17px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: white;
+  background: #ffffff0b;
+}
+
+@media(max-width:600px) {
+  .nexus-header {
+    height: 65px;
+    min-height: 65px;
+    padding: 0 13px;
   }
 
-  function sendMessage(e) {
-    e?.preventDefault();
-    if (!message.trim() || loading) return;
-
-    const text = message.trim();
-    setMessages(prev => [...prev, { role: "user", content: text }]);
-    setMessage("");
-    setPage("chat");
-    setLoading(true);
-
-    // سيتم استبدال هذا الرد التجريبي بمحرك AI حقيقي
-    setTimeout(() => {
-      setMessages(prev => [...prev, {
-        role: "assistant",
-        content: "وصلت فكرتك إلى NEXUS بنجاح. نحن نجهز الآن محرك الذكاء الاصطناعي الحقيقي للإجابة عن أسئلتك."
-      }]);
-      setLoading(false);
-    }, 800);
+  .system-status {
+    font-size: 7px;
+    letter-spacing: 1px;
   }
 
-  return (
-    <div className="nexus-app" dir="rtl">
+  .nexus-main {
+    padding: 10px 14px;
+  }
 
-      {sidebar && (
-        <div className="sidebar-overlay" onClick={() => setSidebar(false)}>
-          <aside className="nexus-sidebar" onClick={e => e.stopPropagation()}>
-            <div className="side-brand">
-              <div className="mini-core"><Orbit /></div>
-              <div>
-                <strong>MY AI</strong>
-                <span>NEXUS 2027</span>
-              </div>
-              <button onClick={() => setSidebar(false)}><X /></button>
-            </div>
+  .hero-orbit {
+    transform: scale(.85);
+    margin-top: -10px;
+    margin-bottom: 0;
+  }
 
-            <button className="side-new" onClick={newChat}>
-              <Plus size={18}/> محادثة جديدة
-            </button>
+  .hero-title {
+    font-size: 35px;
+  }
 
-            <p className="side-caption">YOUR DIMENSION</p>
+  .hero-description {
+    font-size: 12px;
+    margin-bottom: 22px;
+  }
 
-            {modules.map(item => {
-              const Icon = item.icon;
-              return (
-                <button className="side-item" key={item.id}
-                  onClick={() => {
-                    setPage(item.id);
-                    setSidebar(false);
-                  }}>
-                  <Icon size={19}/>
-                  <span>{item.name}</span>
-                </button>
-              );
-            })}
+  .module-grid {
+    gap: 9px;
+  }
 
-            <div className="side-footer">
-              <Settings size={18}/>
-              <span>إعدادات النظام</span>
-            </div>
-          </aside>
-        </div>
-      )}
+  .module-card {
+    min-height: 83px;
+    padding: 10px 9px;
+    gap: 8px;
+  }
 
-      <header className="nexus-header">
-        <button className="header-button" onClick={() => setSidebar(true)}>
-          <Menu size={21}/>
-        </button>
+  .module-icon {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+  }
 
-        <div className="header-logo">
-          <div className="mini-core"><Orbit size={19}/></div>
-          <div>
-            <strong>MY AI</strong>
-            <span>NEXUS</span>
-          </div>
-        </div>
+  .module-info strong {
+    font-size: 10px;
+  }
 
-        <div className="system-status">
-          <span className="status-light"/>
-          SYSTEM READY
-        </div>
+  .module-info span {
+    font-size: 8px;
+  }
 
-        <button className="header-button" onClick={newChat}>
-          <Plus size={21}/>
-        </button>
-      </header>
+  .module-arrow {
+    width: 13px;
+  }
 
-      <main className="nexus-main">
+  .home-footer {
+    margin-top: 20px;
+    font-size: 7px;
+  }
 
-        {page === "home" && (
-          <section className="nexus-home">
+  .nexus-composer {
+    padding: 8px 12px 13px;
+  }
+}
 
-            <div className="hero-orbit">
-              <div className="orbit-ring ring-one"/>
-              <div className="orbit-ring ring-two"/>
-              <div className="orbit-ring ring-three"/>
+@media(max-width:360px) {
+  .hero-title {
+    font-size: 29px;
+  }
 
-              <div className="core-glow">
-                <div className="core-inner">
-                  <BrainCircuit size={55}/>
-                </div>
-              </div>
+  .module-card {
+    gap: 6px;
+  }
 
-              <span className="orbit-dot dot-one"/>
-              <span className="orbit-dot dot-two"/>
-              <span className="orbit-dot dot-three"/>
-            </div>
+  .module-info strong {
+    font-size: 9px;
+  }
 
-            <div className="hero-label">
-              <Sparkles size={14}/>
-              THE NEXT INTELLIGENCE
-            </div>
+  .module-info span {
+    font-size: 7px;
+  }
+}
 
-            <h1 className="hero-title">
-              ادخل إلى <span>المستقبل</span>
-            </h1>
-
-            <p className="hero-description">
-              مساحة جديدة للتفكير والإبداع.
-              <br/>
-              فكرتك هي بداية كل شيء.
-            </p>
-
-            <div className="module-grid">
-              {modules.map((item, index) => {
-                const Icon = item.icon;
-                return (
-                  <button className="module-card"
-                    key={item.id}
-                    style={{"--delay": `${index * 100}ms`}}
-                    onClick={() => setPage(item.id)}>
-                    <div className="module-icon">
-                      <Icon size={23}/>
-                    </div>
-                    <div className="module-info">
-                      <strong>{item.name}</strong>
-                      <span>{item.desc}</span>
-                    </div>
-                    <ArrowUpRight size={17} className="module-arrow"/>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="home-footer">
-              <span>DESIGNED FOR THE FUTURE</span>
-              <span>VERSION 2027.01</span>
-            </div>
-          </section>
-        )}
-
-        {page === "chat" && (
-          <section className="chat-page">
-            <div className="page-heading">
-              <BrainCircuit/>
-              <div>
-                <h2>NEURAL CHAT</h2>
-                <span>مساحة التفكير الذكي</span>
-              </div>
-            </div>
-
-            <div className="chat-history">
-              {messages.map((msg, i) => (
-                <div className={`nexus-message ${msg.role}`} key={i}>
-                  <span>{msg.role === "user" ? "YOU" : "NEXUS AI"}</span>
-                  <p>{msg.content}</p>
-                </div>
-              ))}
-              {loading && <div className="thinking"><span/> NEXUS THINKING...</div>}
-            </div>
-          </section>
-        )}
-
-        {page !== "home" && page !== "chat" && (
-          <section className="module-page">
-            <div className="module-page-icon">
-              {(() => {
-                const item = modules.find(m => m.id === page);
-                const Icon = item?.icon || Layers;
-                return <Icon size={40}/>;
-              })()}
-            </div>
-            <h2>{modules.find(m => m.id === page)?.name}</h2>
-            <p>{modules.find(m => m.id === page)?.desc}</p>
-            <div className="coming-soon">MODULE INITIALIZING</div>
-            <button className="back-home" onClick={() => setPage("home")}>
-              <Compass size={17}/> العودة للرئيسية
-            </button>
-          </section>
-        )}
-
-      </main>
-
-      <footer className="nexus-composer">
-        <form className="nexus-input-box" onSubmit={sendMessage}>
-          <textarea
-            ref={input}
-            rows="1"
-            value={message}
-            onChange={e => setMessage(e.target.value)}
-            placeholder="اكتب فكرتك... ودع NEXUS يكتشفها"
-            onKeyDown={e => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                sendMessage();
-              }
-            }}
-          />
-
-          <div className="input-actions">
-            <div>
-              <button type="button" className="input-icon"><Paperclip size={19}/></button>
-              <button type="button" className="input-icon"><Mic size={19}/></button>
-              <span className="input-mode"><Zap size={13}/> NEXUS MODE</span>
-            </div>
-
-            <button className="send-message" type="submit"
-              disabled={!message.trim() || loading}>
-              <Send size={19}/>
-            </button>
-          </div>
-        </form>
-        <p className="composer-caption">MY AI NEXUS · A NEW DIMENSION OF INTELLIGENCE</p>
-      </footer>
-
-    </div>
-  );
+@media(prefers-reduced-motion:reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
 }
