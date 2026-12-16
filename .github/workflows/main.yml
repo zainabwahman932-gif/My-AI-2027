@@ -34,11 +34,19 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Build web app
+      - name: Prepare App Icon
+        run: |
+          mkdir -p assets
+          cp icon.png assets/logo.png
+
+      - name: Build Web App
         run: npm run build
 
-      - name: Add Android platform
+      - name: Add Android Platform
         run: npx cap add android
+
+      - name: Generate Android Icon
+        run: npx --yes @capawesome/capacitor-assets generate --android --iconBackgroundColor '#071a4a' --splashBackgroundColor '#071a4a'
 
       - name: Sync Android
         run: npx cap sync android
