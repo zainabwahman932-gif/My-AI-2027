@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 
 const AI_SERVER =
-  "https://my-ai-2027.zainabwahman932.workers.dev";
+  "https://my-ai-2027.zainabwahman932-dfe.workers.dev";
 
 export default function App() {
   const [sidebar, setSidebar] = useState(true);
