@@ -1,91 +1,147 @@
 
-import React, { useState, useRef, useEffect } from "react";
-
+import React, { useState, useEffect, useRef } from "react";
 import {
   Menu, Plus, MessageSquare, Image, Code2, Globe,
   Mic, Send, Paperclip, Settings, Sparkles,
-  BrainCircuit, Bot, ChevronDown, PanelLeftClose,
-  Sun, Moon, User, Zap, Copy, Check, Trash2
+  BrainCircuit, Bot, Sun, Moon, User, Zap,
+  Copy, Check, Trash2, Search, GraduationCap,
+  FileText, ChevronRight, X, PanelLeftClose,
+  WandSparkles, History, Command, ShieldCheck
 } from "lucide-react";
+
+import "./style.css";
 
 const AI_SERVER =
   "https://my-ai-2027.zainabwahman932-dfe.workers.dev";
 
+const toolsList = [
+  { id: "images", title: "استوديو الصور", desc: "إنشاء أفكار وتصاميم بالذكاء الاصطناعي", icon: Image, color: "purple" },
+  { id: "coding", title: "مختبر البرمجة", desc: "مساعدة في كتابة الأكواد وتصحيحها", icon: Code2, color: "blue" },
+  { id: "search", title: "البحث الذكي", desc: "مساعدتك في البحث وتحليل المعلومات", icon: Globe, color: "cyan" },
+  { id: "study", title: "المعلم الذكي", desc: "شرح الدروس وحل المسائل", icon: GraduationCap, color: "orange" },
+  { id: "files", title: "مركز الملفات", desc: "مساحة مخصصة للعمل على المستندات", icon: FileText, color: "green" },
+  { id: "creative", title: "المساعد الإبداعي", desc: "أفكار وكتابة ومحتوى إبداعي", icon: WandSparkles, color: "pink" }
+];
+
+const starterPrompts = [
+  { icon: Code2, title: "اكتب لي كودًا", text: "ساعدني في كتابة كود احترافي" },
+  { icon: GraduationCap, title: "علّمني شيئًا", text: "اشرح لي موضوعًا جديدًا بطريقة سهلة" },
+  { icon: BrainCircuit, title: "حلّل فكرة", text: "ساعدني في تحليل فكرة وتطويرها" },
+  { icon: Sparkles, title: "أطلق إبداعك", text: "اقترح لي أفكارًا إبداعية ومميزة" }
+];
+
+function makeChat() {
+  return {
+    id: Date.now().toString(),
+    title: "محادثة جديدة",
+    messages: [],
+    updatedAt: Date.now()
+  };
+}
+
 export default function App() {
-  const [sidebar, setSidebar] = useState(true);
   const [dark, setDark] = useState(true);
-  const [message, setMessage] = useState("");
-  const [messages, setMessages] = useState([]);
-  const [mode, setMode] = useState("ذكي");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [page, setPage] = useState("chat");
+  const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
-  const [copied, setCopied] = useState(-1);
+  const [copied, setCopied] = useState(null);
+  const [chats, setChats] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("nexus_chats")) || [makeChat()];
+    } catch {
+      return [makeChat()];
+    }
+  });
+  const [activeId, setActiveId] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem("nexus_chats"));
+      return saved?.[0]?.id || null;
+    } catch {
+      return null;
+    }
+  });
 
-  const inputRef = useRef(null);
-  const messagesEndRef = useRef(null);
+  const bottomRef = useRef(null);
+  const textareaRef = useRef(null);
+  const fileRef = useRef(null);
 
-  const modes = [
-    { name: "ذكي", icon: BrainCircuit },
-    { name: "برمجة", icon: Code2 },
-    { name: "بحث", icon: Globe },
-    { name: "إبداع", icon: Sparkles }
-  ];
+  const activeChat =
+    chats.find(chat => chat.id === activeId) || chats[0];
 
-  const suggestions = [
-    { icon: Code2, title: "اكتب لي كوداً", desc: "برمج تطبيقاً أو موقعاً" },
-    { icon: Image, title: "إنشاء الصور", desc: "حوّل أفكارك إلى صور" },
-    { icon: Globe, title: "ابحث عن معلومة", desc: "اكتشف معلومات جديدة" },
-    { icon: Sparkles, title: "أطلق إبداعك", desc: "اكتب وصمم وابتكر" }
-  ];
+  useEffect(() => {
+    localStorage.setItem("nexus_chats", JSON.stringify(chats));
+  }, [chats]);
+
+  useEffect(() => {
+    if (!activeId && chats.length) setActiveId(chats[0].id);
+  }, [activeId, chats]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [activeChat?.messages, loading]);
+
+  function updateChat(id, updater) {
+    setChats(old =>
+      old.map(chat =>
+        chat.id === id
+          ? { ...updater(chat), updatedAt: Date.now() }
+          : chat
+      )
+    );
+  }
 
   function newChat() {
-    setMessages([]);
-    setMessage("");
-    setCopied(-1);
-    inputRef.current?.focus();
+    const chat = makeChat();
+    setChats(old => [chat, ...old]);
+    setActiveId(chat.id);
+    setPage("chat");
+    setSidebarOpen(false);
+    setInput("");
   }
 
-  async function copyMessage(content, index) {
-    try {
-      await navigator.clipboard.writeText(content);
-      setCopied(index);
-      setTimeout(() => setCopied(-1), 1800);
-    } catch {
-      const area = document.createElement("textarea");
-      area.value = content;
-      document.body.appendChild(area);
-      area.select();
-      document.execCommand("copy");
-      document.body.removeChild(area);
-      setCopied(index);
-      setTimeout(() => setCopied(-1), 1800);
-    }
+  function deleteChat(id) {
+    const remaining = chats.filter(chat => chat.id !== id);
+    const next = remaining.length ? remaining : [makeChat()];
+    setChats(next);
+    if (activeId === id) setActiveId(next[0].id);
   }
 
-  async function sendMessage(e) {
-    e?.preventDefault();
+  function selectChat(id) {
+    setActiveId(id);
+    setPage("chat");
+    setSidebarOpen(false);
+  }
 
-    const text = message.trim();
-    if (!text || loading) return;
+  async function sendMessage(text = input) {
+    const clean = text.trim();
+    if (!clean || loading || !activeChat) return;
 
-    const previousMessages = [...messages];
+    const chatId = activeChat.id;
+    const previousMessages = activeChat.messages;
 
-    setMessages(prev => [
-      ...prev,
-      { role: "user", content: text }
-    ]);
+    const userMessage = {
+      id: Date.now().toString(),
+      role: "user",
+      content: clean
+    };
 
-    setMessage("");
+    updateChat(chatId, chat => ({
+      ...chat,
+      title: chat.messages.length ? chat.title : clean.slice(0, 32),
+      messages: [...chat.messages, userMessage]
+    }));
+
+    setInput("");
     setLoading(true);
+    setPage("chat");
 
     try {
       const response = await fetch(AI_SERVER, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          message: text,
-          mode,
+          message: clean,
           history: previousMessages.map(item => ({
             role: item.role === "assistant" ? "model" : "user",
             content: item.content
@@ -96,367 +152,397 @@ export default function App() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          data.error || "حدث خطأ أثناء الاتصال."
-        );
+        throw new Error(data.details || data.error || "حدث خطأ في الاتصال");
       }
 
       if (!data.reply) {
-        throw new Error("لم يصل رد من Gemini.");
+        throw new Error("لم يصل رد من الذكاء الاصطناعي");
       }
 
-      setMessages(prev => [
-        ...prev,
-        { role: "assistant", content: data.reply }
-      ]);
-
+      updateChat(chatId, chat => ({
+        ...chat,
+        messages: [
+          ...chat.messages,
+          {
+            id: (Date.now() + 1).toString(),
+            role: "assistant",
+            content: data.reply
+          }
+        ]
+      }));
     } catch (error) {
-      setMessages(prev => [
-        ...prev,
-        {
-          role: "assistant",
-          content: "⚠️ " + (
-            error.message || "تعذر الاتصال بالخادم."
-          )
-        }
-      ]);
+      updateChat(chatId, chat => ({
+        ...chat,
+        messages: [
+          ...chat.messages,
+          {
+            id: (Date.now() + 2).toString(),
+            role: "assistant",
+            content: "تعذر الحصول على الرد: " + error.message
+          }
+        ]
+      }));
     } finally {
       setLoading(false);
-      inputRef.current?.focus();
     }
   }
 
-  useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({
-      behavior: "smooth"
-    });
-  }, [messages, loading]);
-
-  function chooseSuggestion(title) {
-    setMessage(title + ": ");
-    inputRef.current?.focus();
+  async function copyMessage(message, id) {
+    try {
+      await navigator.clipboard.writeText(message);
+      setCopied(id);
+      setTimeout(() => setCopied(null), 1800);
+    } catch {
+      setCopied(null);
+    }
   }
 
+  function openTool(id) {
+    if (id === "coding") {
+      setPage("chat");
+      setInput("أريد مساعدتك في البرمجة وكتابة الأكواد وتصحيح الأخطاء.");
+    } else if (id === "study") {
+      setPage("chat");
+      setInput("أريدك أن تكون معلمي الذكي وتشرح لي خطوة بخطوة.");
+    } else if (id === "search") {
+      setPage("chat");
+      setInput("ساعدني في البحث عن المعلومات المتعلقة بـ ");
+    } else if (id === "creative") {
+      setPage("chat");
+      setInput("أريد مساعدتك الإبداعية في ");
+    } else {
+      alert("هذا القسم ضمن مراحل التطوير القادمة، وسيتم ربطه بخدمته الخاصة.");
+    }
+    setSidebarOpen(false);
+    setTimeout(() => textareaRef.current?.focus(), 100);
+  }
+
+  const currentMessages = activeChat?.messages || [];
+
   return (
-    <div className={`app ${dark ? "dark" : "light"}`} dir="rtl">
+    <div className={`app nexus-app ${dark ? "dark" : "light"}`} dir="rtl">
 
-      {sidebar && (
-        <aside className="sidebar">
+      {sidebarOpen && (
+        <div
+          className="sidebar-overlay"
+          onClick={() => setSidebarOpen(false)}
+        />
+      )}
 
-          <div className="brand">
-            <div className="brand-icon">
-              <BrainCircuit size={27} />
-            </div>
-            <div>
-              <h2>My AI</h2>
-              <span>2027 NEXUS</span>
-            </div>
-            <button
-              className="icon-btn close-sidebar"
-              onClick={() => setSidebar(false)}
-            >
-              <PanelLeftClose size={20} />
-            </button>
+      <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
+
+        <div className="brand">
+          <div className="brand-icon">
+            <BrainCircuit size={25} />
           </div>
-
-          <button className="new-chat" onClick={newChat}>
-            <Plus size={19} />
-            محادثة جديدة
+          <div className="brand-text">
+            <strong>MY AI <span>2027</span></strong>
+            <small>NEXUS ULTRA</small>
+          </div>
+          <button className="icon-btn mobile-close" onClick={() => setSidebarOpen(false)}>
+            <X size={19} />
           </button>
+        </div>
 
+        <button className="new-chat" onClick={newChat}>
+          <Plus size={19} />
+          <span>محادثة جديدة</span>
+          <Command size={15} className="new-chat-command" />
+        </button>
+
+        <div className="side-section">
           <div className="side-label">مساحة العمل</div>
 
-          <button className="side-link active" onClick={newChat}>
+          <button
+            className={`side-link ${page === "chat" ? "active" : ""}`}
+            onClick={() => {
+              setPage("chat");
+              setSidebarOpen(false);
+            }}
+          >
             <MessageSquare size={18} />
-            المحادثات
+            <span>المحادثات</span>
           </button>
 
-          <button className="side-link">
-            <Image size={18} />
-            إنشاء الصور
+          <button
+            className={`side-link ${page === "tools" ? "active" : ""}`}
+            onClick={() => {
+              setPage("tools");
+              setSidebarOpen(false);
+            }}
+          >
+            <Sparkles size={18} />
+            <span>مركز الأدوات</span>
           </button>
+        </div>
 
-          <button className="side-link">
-            <Code2 size={18} />
-            مساعد البرمجة
-          </button>
-
-          <button className="side-link">
-            <Globe size={18} />
-            البحث الذكي
-          </button>
-
-          <div className="side-label">الأدوات</div>
-
-          <button className="side-link">
-            <Paperclip size={18} />
-            ملفاتي
-          </button>
-
-          <button className="side-link">
-            <Settings size={18} />
-            الإعدادات
-          </button>
-
-          <div className="sidebar-bottom">
-            <div className="profile">
-              <div className="avatar">
-                <User size={20} />
-              </div>
-              <div className="profile-info">
-                <strong>مستخدم My AI</strong>
-                <span>الحساب الشخصي</span>
-              </div>
-              <ChevronDown size={17} />
-            </div>
+        <div className="side-section">
+          <div className="side-label">
+            <History size={14} />
+            سجل المحادثات
           </div>
 
-        </aside>
-      )}
+          <div className="chat-history">
+            {chats.map(chat => (
+              <div
+                key={chat.id}
+                className={`history-item ${activeId === chat.id ? "selected" : ""}`}
+              >
+                <button
+                  className="history-select"
+                  onClick={() => selectChat(chat.id)}
+                >
+                  <MessageSquare size={15} />
+                  <span>{chat.title}</span>
+                </button>
+                <button
+                  className="history-delete"
+                  onClick={() => deleteChat(chat.id)}
+                  title="حذف المحادثة"
+                >
+                  <Trash2 size={14} />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="sidebar-bottom">
+          <div className="connection-status">
+            <span className="online-dot" />
+            <span>نظام NEXUS متصل</span>
+          </div>
+
+          <button className="side-link" onClick={() => setDark(!dark)}>
+            {dark ? <Sun size={18} /> : <Moon size={18} />}
+            <span>{dark ? "الوضع النهاري" : "الوضع الليلي"}</span>
+          </button>
+
+          <div className="profile">
+            <div className="avatar"><User size={20} /></div>
+            <div className="profile-info">
+              <strong>مستخدم NEXUS</strong>
+              <small>الإصدار ULTRA</small>
+            </div>
+            <ShieldCheck size={18} className="profile-shield" />
+          </div>
+        </div>
+      </aside>
 
       <main className="main">
 
         <header className="topbar">
           <div className="top-right">
-
-            {!sidebar && (
-              <button
-                className="icon-btn"
-                onClick={() => setSidebar(true)}
-              >
-                <Menu size={21} />
-              </button>
-            )}
-
-            <span className="top-title">
-              My AI <span>2027</span>
-            </span>
-
-            <div className="model-select">
-              <Sparkles size={15} />
-              {mode}
-              <ChevronDown size={15} />
+            <button className="icon-btn menu-button" onClick={() => setSidebarOpen(true)}>
+              <Menu size={21} />
+            </button>
+            <div className="top-title">
+              <span className="top-title-main">MY AI</span>
+              <span className="top-title-sub">NEXUS ULTRA</span>
             </div>
           </div>
 
           <div className="top-left">
-            <button
-              className="icon-btn"
-              onClick={() => setDark(!dark)}
-              title="تغيير المظهر"
-            >
-              {dark ? <Sun size={20} /> : <Moon size={20} />}
-            </button>
-
-            <button
-              className="icon-btn"
-              onClick={newChat}
-              title="محادثة جديدة"
-            >
-              <Plus size={21} />
+            <div className="model-select">
+              <span className="model-dot" />
+              <span>Gemini AI</span>
+              <ChevronRight size={14} />
+            </div>
+            <button className="icon-btn" onClick={() => setDark(!dark)}>
+              {dark ? <Sun size={19} /> : <Moon size={19} />}
             </button>
           </div>
         </header>
 
-        <section className="workspace">
+        <div className="workspace">
 
-          {messages.length === 0 ? (
-            <div className="welcome">
-
-              <div className="welcome-logo">
-                <div className="logo-glow">
-                  <BrainCircuit size={43} />
+          {page === "tools" ? (
+            <section className="tools-page">
+              <div className="page-heading">
+                <div className="welcome-tag">
+                  <Sparkles size={14} />
+                  NEXUS INTELLIGENCE CENTER
                 </div>
-                <span className="spark spark-one">✦</span>
-                <span className="spark spark-two">✧</span>
+                <h1>مركز <span>الأدوات الذكية</span></h1>
+                <p>اكتشف أدوات NEXUS المصممة لمساعدتك في كل شيء.</p>
               </div>
 
-              <div className="welcome-tag">
-                <Zap size={13} />
-                مستقبل الذكاء الاصطناعي
-              </div>
-
-              <h1>
-                أهلاً بك في <span>My AI</span>
-              </h1>
-
-              <p className="welcome-desc">
-                مساعدك الذكي للإبداع والتعلم والبرمجة.
-                <br />
-                ماذا تريد أن ننجز اليوم؟
-              </p>
-
-              <div className="suggestions">
-                {suggestions.map((item, index) => {
-                  const Icon = item.icon;
-
+              <div className="tools-grid">
+                {toolsList.map(tool => {
+                  const Icon = tool.icon;
                   return (
                     <button
-                      className="suggestion"
-                      key={index}
-                      onClick={() => chooseSuggestion(item.title)}
+                      key={tool.id}
+                      className={`tool-card tool-${tool.color}`}
+                      onClick={() => openTool(tool.id)}
                     >
-                      <div className="suggestion-icon">
-                        <Icon size={21} />
+                      <div className="tool-icon"><Icon size={25} /></div>
+                      <div className="tool-card-text">
+                        <strong>{tool.title}</strong>
+                        <span>{tool.desc}</span>
                       </div>
-                      <div>
-                        <strong>{item.title}</strong>
-                        <span>{item.desc}</span>
-                      </div>
+                      <ChevronRight size={18} className="tool-arrow" />
                     </button>
                   );
                 })}
               </div>
-
-            </div>
+              <p className="tools-note">
+                بعض الأدوات تحتاج إلى ربط خدمات إضافية قبل تشغيلها.
+              </p>
+            </section>
           ) : (
+            <>
+              {currentMessages.length === 0 ? (
+                <section className="welcome">
+                  <div className="welcome-logo">
+                    <div className="logo-glow" />
+                    <div className="logo-core">
+                      <BrainCircuit size={43} />
+                    </div>
+                    <span className="orbit orbit-one" />
+                    <span className="orbit orbit-two" />
+                    <span className="spark spark-one">✦</span>
+                    <span className="spark spark-two">✧</span>
+                  </div>
 
-            <div className="chat-messages">
+                  <div className="welcome-tag">
+                    <Zap size={13} />
+                    NEXT GENERATION INTELLIGENCE
+                  </div>
 
-              {messages.map((msg, index) => (
-                <div
-                  className={`message-row ${msg.role}`}
-                  key={index}
-                >
+                  <h1>مرحبًا بك في <span>NEXUS</span></h1>
+                  <p className="welcome-desc">
+                    عقلك الرقمي الجديد. اسأل، اكتشف، تعلّم، وابتكر بلا حدود.
+                  </p>
 
-                  {msg.role === "assistant" && (
-                    <div className="message-avatar">
-                      <Bot size={19} />
+                  <div className="suggestions">
+                    {starterPrompts.map((item, index) => {
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          className="suggestion"
+                          key={index}
+                          onClick={() => setInput(item.text)}
+                        >
+                          <div className="suggestion-icon"><Icon size={20} /></div>
+                          <div>
+                            <strong>{item.title}</strong>
+                            <span>{item.text}</span>
+                          </div>
+                          <ChevronRight size={16} />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              ) : (
+                <section className="chat-messages">
+                  {currentMessages.map(message => (
+                    <div
+                      key={message.id}
+                      className={`message-row ${message.role === "user" ? "user-message" : "assistant-message"}`}
+                    >
+                      <div className="message-avatar">
+                        {message.role === "user" ? <User size={18} /> : <BrainCircuit size={19} />}
+                      </div>
+
+                      <div className="message-content">
+                        <div className="message-author">
+                          {message.role === "user" ? "أنت" : "NEXUS AI"}
+                        </div>
+                        <div className="message-text">{message.content}</div>
+
+                        {message.role === "assistant" && (
+                          <div className="message-actions">
+                            <button
+                              className="tool-btn"
+                              onClick={() => copyMessage(message.content, message.id)}
+                            >
+                              {copied === message.id ? <Check size={15} /> : <Copy size={15} />}
+                              {copied === message.id ? "تم النسخ" : "نسخ"}
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+
+                  {loading && (
+                    <div className="message-row assistant-message">
+                      <div className="message-avatar"><BrainCircuit size={19} /></div>
+                      <div className="message-content">
+                        <div className="message-author">NEXUS AI</div>
+                        <div className="loading">
+                          <span /><span /><span />
+                          <small>جاري التفكير...</small>
+                        </div>
+                      </div>
                     </div>
                   )}
-
-                  <div className="message-content">
-
-                    <div className="message-author">
-                      {msg.role === "user" ? "أنت" : "My AI"}
-                    </div>
-
-                    <div className="message-text">
-                      {msg.content}
-                    </div>
-
-                    {msg.role === "assistant" && (
-                      <button
-                        className="tool-btn copy-btn"
-                        type="button"
-                        title="نسخ الرد"
-                        onClick={() => copyMessage(msg.content, index)}
-                      >
-                        {copied === index ? (
-                          <>
-                            <Check size={17} />
-                            تم النسخ
-                          </>
-                        ) : (
-                          <>
-                            <Copy size={17} />
-                            نسخ
-                          </>
-                        )}
-                      </button>
-                    )}
-
-                  </div>
-                </div>
-              ))}
-
-              {loading && (
-                <div className="loading">
-                  <Sparkles size={17} />
-                  My AI يفكر...
-                </div>
+                  <div ref={bottomRef} />
+                </section>
               )}
-
-              <div ref={messagesEndRef} />
-            </div>
+            </>
           )}
 
-        </section>
+        </div>
 
-        <footer className="composer-area">
-
-          <div className="composer">
-            <form onSubmit={sendMessage}>
-
+        {page === "chat" && (
+          <footer className="composer-area">
+            <div className="composer">
               <textarea
-                ref={inputRef}
-                value={message}
-                onChange={e => setMessage(e.target.value)}
-                placeholder="اسأل My AI أي شيء..."
-                rows={1}
-                disabled={loading}
+                ref={textareaRef}
+                value={input}
+                onChange={e => setInput(e.target.value)}
                 onKeyDown={e => {
                   if (e.key === "Enter" && !e.shiftKey) {
                     e.preventDefault();
                     sendMessage();
                   }
                 }}
+                placeholder="اكتب رسالتك إلى NEXUS..."
+                rows={1}
+                disabled={loading}
               />
 
               <div className="composer-tools">
-
                 <div className="tools-right">
-
                   <button
-                    type="button"
-                    className="tool-btn"
-                    title="إرفاق ملف"
+                    className="icon-btn"
+                    title="إرفاق ملف - قيد التطوير"
+                    onClick={() => alert("رفع الملفات وتحليلها قيد التطوير.")}
                   >
                     <Paperclip size={19} />
                   </button>
-
                   <button
-                    type="button"
-                    className="tool-btn"
-                    title="إنشاء صورة"
-                  >
-                    <Image size={19} />
-                  </button>
-
-                  <div className="mode-wrapper">
-                    <select
-                      value={mode}
-                      onChange={e => setMode(e.target.value)}
-                    >
-                      {modes.map(m => (
-                        <option key={m.name} value={m.name}>
-                          {m.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                </div>
-
-                <div className="tools-left">
-
-                  <button
-                    type="button"
-                    className="tool-btn"
-                    title="الصوت"
+                    className="icon-btn"
+                    title="الصوت - قيد التطوير"
+                    onClick={() => alert("المحادثة الصوتية قيد التطوير.")}
                   >
                     <Mic size={19} />
                   </button>
-
-                  <button
-                    type="submit"
-                    className="send-btn"
-                    disabled={!message.trim() || loading}
-                  >
-                    <Send size={19} />
-                  </button>
-
+                  <span className="composer-hint">Shift + Enter لسطر جديد</span>
                 </div>
 
+                <div className="tools-left">
+                  <button
+                    className="send-btn"
+                    onClick={() => sendMessage()}
+                    disabled={!input.trim() || loading}
+                    title="إرسال"
+                  >
+                    {loading ? <Sparkles size={19} /> : <Send size={19} />}
+                  </button>
+                </div>
               </div>
-            </form>
-          </div>
+            </div>
 
-          <p className="disclaimer">
-            MY AI 2027 NEXUS · مساعدك الذكي في كل وقت
-          </p>
-
-        </footer>
+            <div className="disclaimer">
+              <ShieldCheck size={13} />
+              قد يخطئ الذكاء الاصطناعي. تحقق من المعلومات المهمة.
+            </div>
+          </footer>
+        )}
 
       </main>
     </div>
