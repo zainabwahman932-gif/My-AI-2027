@@ -13,7 +13,7 @@ import {
 import "./style.css";
 
 const AI_SERVER =
-  "https://my-ai-2027.zainabwahman932-dfe.workers.dev";
+  "https://my-ai-2027.zainabwahman932-60e.workers.dev";
 
 const toolsList = [
   { id: "images", title: "استوديو الصور", desc: "إنشاء الصور بالذكاء الاصطناعي", icon: Image, color: "purple" },
