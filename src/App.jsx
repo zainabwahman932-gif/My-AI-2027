@@ -2,11 +2,11 @@
 import React, { useState, useEffect, useRef } from "react";
 import {
   Menu, Plus, MessageSquare, Image, Code2, Globe,
-  Mic, Send, Paperclip, Settings, Sparkles,
-  BrainCircuit, Bot, Sun, Moon, User, Zap,
-  Copy, Check, Trash2, Search, GraduationCap,
-  FileText, ChevronRight, X, PanelLeftClose,
-  WandSparkles, History, Command, ShieldCheck
+  Mic, Send, Paperclip, Sparkles, BrainCircuit,
+  Sun, Moon, User, Zap, Copy, Check, Trash2,
+  GraduationCap, FileText, ChevronRight, X,
+  WandSparkles, History, Command, ShieldCheck,
+  Volume2, VolumeX, Square
 } from "lucide-react";
 
 import "./style.css";
@@ -46,6 +46,12 @@ export default function App() {
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(null);
+
+  const [listening, setListening] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState("");
+  const [speaking, setSpeaking] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+
   const [chats, setChats] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem("nexus_chats")) || [makeChat()];
@@ -53,6 +59,7 @@ export default function App() {
       return [makeChat()];
     }
   });
+
   const [activeId, setActiveId] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem("nexus_chats"));
@@ -64,10 +71,16 @@ export default function App() {
 
   const bottomRef = useRef(null);
   const textareaRef = useRef(null);
-  const fileRef = useRef(null);
+  const recognitionRef = useRef(null);
+  const voiceTranscriptRef = useRef("");
+  const activeChatRef = useRef(null);
 
   const activeChat =
     chats.find(chat => chat.id === activeId) || chats[0];
+
+  useEffect(() => {
+    activeChatRef.current = activeChat;
+  }, [activeChat]);
 
   useEffect(() => {
     localStorage.setItem("nexus_chats", JSON.stringify(chats));
@@ -81,6 +94,17 @@ export default function App() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [activeChat?.messages, loading]);
 
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        recognitionRef.current.onresult = null;
+        recognitionRef.current.onend = null;
+        recognitionRef.current.stop();
+      }
+      window.speechSynthesis?.cancel();
+    };
+  }, []);
+
   function updateChat(id, updater) {
     setChats(old =>
       old.map(chat =>
@@ -92,6 +116,9 @@ export default function App() {
   }
 
   function newChat() {
+    stopListening();
+    stopSpeaking();
+
     const chat = makeChat();
     setChats(old => [chat, ...old]);
     setActiveId(chat.id);
@@ -104,21 +131,58 @@ export default function App() {
     const remaining = chats.filter(chat => chat.id !== id);
     const next = remaining.length ? remaining : [makeChat()];
     setChats(next);
+
     if (activeId === id) setActiveId(next[0].id);
   }
 
   function selectChat(id) {
+    stopListening();
+    stopSpeaking();
     setActiveId(id);
     setPage("chat");
     setSidebarOpen(false);
   }
 
+  function speakText(text) {
+    if (!voiceEnabled || !("speechSynthesis" in window)) return;
+
+    window.speechSynthesis.cancel();
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "ar-EG";
+    utterance.rate = 0.95;
+    utterance.pitch = 1;
+    utterance.volume = 1;
+
+    const voices = window.speechSynthesis.getVoices();
+    const arabicVoice = voices.find(voice =>
+      voice.lang.toLowerCase().startsWith("ar")
+    );
+
+    if (arabicVoice) utterance.voice = arabicVoice;
+
+    utterance.onstart = () => setSpeaking(true);
+    utterance.onend = () => setSpeaking(false);
+    utterance.onerror = () => setSpeaking(false);
+
+    window.speechSynthesis.speak(utterance);
+  }
+
+  function stopSpeaking() {
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeaking(false);
+  }
+
   async function sendMessage(text = input) {
     const clean = text.trim();
-    if (!clean || loading || !activeChat) return;
+    const chat = activeChatRef.current;
 
-    const chatId = activeChat.id;
-    const previousMessages = activeChat.messages;
+    if (!clean || loading || !chat) return;
+
+    const chatId = chat.id;
+    const previousMessages = chat.messages;
 
     const userMessage = {
       id: Date.now().toString(),
@@ -126,10 +190,12 @@ export default function App() {
       content: clean
     };
 
-    updateChat(chatId, chat => ({
-      ...chat,
-      title: chat.messages.length ? chat.title : clean.slice(0, 32),
-      messages: [...chat.messages, userMessage]
+    updateChat(chatId, current => ({
+      ...current,
+      title: current.messages.length
+        ? current.title
+        : clean.slice(0, 32),
+      messages: [...current.messages, userMessage]
     }));
 
     setInput("");
@@ -152,17 +218,19 @@ export default function App() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.details || data.error || "حدث خطأ في الاتصال");
+        throw new Error(
+          data.details || data.error || "حدث خطأ في الاتصال"
+        );
       }
 
       if (!data.reply) {
         throw new Error("لم يصل رد من الذكاء الاصطناعي");
       }
 
-      updateChat(chatId, chat => ({
-        ...chat,
+      updateChat(chatId, current => ({
+        ...current,
         messages: [
-          ...chat.messages,
+          ...current.messages,
           {
             id: (Date.now() + 1).toString(),
             role: "assistant",
@@ -170,11 +238,14 @@ export default function App() {
           }
         ]
       }));
+
+      speakText(data.reply);
+
     } catch (error) {
-      updateChat(chatId, chat => ({
-        ...chat,
+      updateChat(chatId, current => ({
+        ...current,
         messages: [
-          ...chat.messages,
+          ...current.messages,
           {
             id: (Date.now() + 2).toString(),
             role: "assistant",
@@ -184,6 +255,118 @@ export default function App() {
       }));
     } finally {
       setLoading(false);
+    }
+  }
+
+  function startListening() {
+    const SpeechRecognition =
+      window.SpeechRecognition ||
+      window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      setVoiceStatus(
+        "المتصفح لا يدعم التعرف على الصوت. جرّب Google Chrome."
+      );
+      return;
+    }
+
+    if (loading) {
+      setVoiceStatus("انتظر حتى ينتهي المساعد من الرد.");
+      return;
+    }
+
+    stopSpeaking();
+
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
+    }
+
+    const recognition = new SpeechRecognition();
+
+    recognition.lang = "ar-EG";
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+
+    voiceTranscriptRef.current = "";
+    recognitionRef.current = recognition;
+
+    recognition.onstart = () => {
+      setListening(true);
+      setVoiceStatus("أنا أستمع إليك الآن...");
+    };
+
+    recognition.onresult = event => {
+      let finalText = "";
+      let interimText = "";
+
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript;
+
+        if (event.results[i].isFinal) {
+          finalText += transcript;
+        } else {
+          interimText += transcript;
+        }
+      }
+
+      if (finalText) {
+        voiceTranscriptRef.current += finalText;
+      }
+
+      setInput(
+        (voiceTranscriptRef.current + " " + interimText).trim()
+      );
+    };
+
+    recognition.onerror = event => {
+      setListening(false);
+
+      if (event.error === "not-allowed") {
+        setVoiceStatus("اسمح للتطبيق باستخدام الميكروفون من إعدادات المتصفح.");
+      } else if (event.error === "no-speech") {
+        setVoiceStatus("لم أسمع صوتًا. حاول مرة أخرى.");
+      } else {
+        setVoiceStatus("حدثت مشكلة في الميكروفون: " + event.error);
+      }
+    };
+
+    recognition.onend = () => {
+      setListening(false);
+
+      const spokenText = voiceTranscriptRef.current.trim();
+
+      if (spokenText) {
+        setInput("");
+        setVoiceStatus("تم التعرف على كلامك، جارٍ إرسال الرسالة...");
+        sendMessage(spokenText);
+      } else {
+        setVoiceStatus("انتهى الاستماع. حاول مرة أخرى.");
+      }
+
+      recognitionRef.current = null;
+    };
+
+    try {
+      recognition.start();
+    } catch {
+      setListening(false);
+      setVoiceStatus("تعذر تشغيل الميكروفون. حاول مرة أخرى.");
+    }
+  }
+
+  function stopListening() {
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
+    }
+    setListening(false);
+  }
+
+  function toggleListening() {
+    if (listening) {
+      stopListening();
+    } else {
+      startListening();
     }
   }
 
@@ -213,6 +396,7 @@ export default function App() {
     } else {
       alert("هذا القسم ضمن مراحل التطوير القادمة، وسيتم ربطه بخدمته الخاصة.");
     }
+
     setSidebarOpen(false);
     setTimeout(() => textareaRef.current?.focus(), 100);
   }
@@ -235,11 +419,16 @@ export default function App() {
           <div className="brand-icon">
             <BrainCircuit size={25} />
           </div>
+
           <div className="brand-text">
             <strong>MY AI <span>2027</span></strong>
             <small>NEXUS ULTRA</small>
           </div>
-          <button className="icon-btn mobile-close" onClick={() => setSidebarOpen(false)}>
+
+          <button
+            className="icon-btn mobile-close"
+            onClick={() => setSidebarOpen(false)}
+          >
             <X size={19} />
           </button>
         </div>
@@ -295,6 +484,7 @@ export default function App() {
                   <MessageSquare size={15} />
                   <span>{chat.title}</span>
                 </button>
+
                 <button
                   className="history-delete"
                   onClick={() => deleteChat(chat.id)}
@@ -333,9 +523,13 @@ export default function App() {
 
         <header className="topbar">
           <div className="top-right">
-            <button className="icon-btn menu-button" onClick={() => setSidebarOpen(true)}>
+            <button
+              className="icon-btn menu-button"
+              onClick={() => setSidebarOpen(true)}
+            >
               <Menu size={21} />
             </button>
+
             <div className="top-title">
               <span className="top-title-main">MY AI</span>
               <span className="top-title-sub">NEXUS ULTRA</span>
@@ -348,6 +542,7 @@ export default function App() {
               <span>Gemini AI</span>
               <ChevronRight size={14} />
             </div>
+
             <button className="icon-btn" onClick={() => setDark(!dark)}>
               {dark ? <Sun size={19} /> : <Moon size={19} />}
             </button>
@@ -363,6 +558,7 @@ export default function App() {
                   <Sparkles size={14} />
                   NEXUS INTELLIGENCE CENTER
                 </div>
+
                 <h1>مركز <span>الأدوات الذكية</span></h1>
                 <p>اكتشف أدوات NEXUS المصممة لمساعدتك في كل شيء.</p>
               </div>
@@ -370,6 +566,7 @@ export default function App() {
               <div className="tools-grid">
                 {toolsList.map(tool => {
                   const Icon = tool.icon;
+
                   return (
                     <button
                       key={tool.id}
@@ -386,6 +583,7 @@ export default function App() {
                   );
                 })}
               </div>
+
               <p className="tools-note">
                 بعض الأدوات تحتاج إلى ربط خدمات إضافية قبل تشغيلها.
               </p>
@@ -411,6 +609,7 @@ export default function App() {
                   </div>
 
                   <h1>مرحبًا بك في <span>NEXUS</span></h1>
+
                   <p className="welcome-desc">
                     عقلك الرقمي الجديد. اسأل، اكتشف، تعلّم، وابتكر بلا حدود.
                   </p>
@@ -418,6 +617,7 @@ export default function App() {
                   <div className="suggestions">
                     {starterPrompts.map((item, index) => {
                       const Icon = item.icon;
+
                       return (
                         <button
                           className="suggestion"
@@ -443,13 +643,16 @@ export default function App() {
                       className={`message-row ${message.role === "user" ? "user-message" : "assistant-message"}`}
                     >
                       <div className="message-avatar">
-                        {message.role === "user" ? <User size={18} /> : <BrainCircuit size={19} />}
+                        {message.role === "user"
+                          ? <User size={18} />
+                          : <BrainCircuit size={19} />}
                       </div>
 
                       <div className="message-content">
                         <div className="message-author">
                           {message.role === "user" ? "أنت" : "NEXUS AI"}
                         </div>
+
                         <div className="message-text">{message.content}</div>
 
                         {message.role === "assistant" && (
@@ -458,8 +661,19 @@ export default function App() {
                               className="tool-btn"
                               onClick={() => copyMessage(message.content, message.id)}
                             >
-                              {copied === message.id ? <Check size={15} /> : <Copy size={15} />}
+                              {copied === message.id
+                                ? <Check size={15} />
+                                : <Copy size={15} />}
                               {copied === message.id ? "تم النسخ" : "نسخ"}
+                            </button>
+
+                            <button
+                              className="tool-btn"
+                              onClick={() => speakText(message.content)}
+                              title="استمع إلى الرد"
+                            >
+                              <Volume2 size={15} />
+                              استمع
                             </button>
                           </div>
                         )}
@@ -469,7 +683,10 @@ export default function App() {
 
                   {loading && (
                     <div className="message-row assistant-message">
-                      <div className="message-avatar"><BrainCircuit size={19} /></div>
+                      <div className="message-avatar">
+                        <BrainCircuit size={19} />
+                      </div>
+
                       <div className="message-content">
                         <div className="message-author">NEXUS AI</div>
                         <div className="loading">
@@ -479,6 +696,7 @@ export default function App() {
                       </div>
                     </div>
                   )}
+
                   <div ref={bottomRef} />
                 </section>
               )}
@@ -490,6 +708,7 @@ export default function App() {
         {page === "chat" && (
           <footer className="composer-area">
             <div className="composer">
+
               <textarea
                 ref={textareaRef}
                 value={input}
@@ -507,6 +726,7 @@ export default function App() {
 
               <div className="composer-tools">
                 <div className="tools-right">
+
                   <button
                     className="icon-btn"
                     title="إرفاق ملف - قيد التطوير"
@@ -514,14 +734,42 @@ export default function App() {
                   >
                     <Paperclip size={19} />
                   </button>
+
                   <button
                     className="icon-btn"
-                    title="الصوت - قيد التطوير"
-                    onClick={() => alert("المحادثة الصوتية قيد التطوير.")}
+                    title={listening ? "إيقاف الاستماع" : "ابدأ المحادثة الصوتية"}
+                    onClick={toggleListening}
+                    disabled={loading}
+                    style={{
+                      color: listening ? "#ff5252" : undefined,
+                      background: listening ? "rgba(255,70,70,0.12)" : undefined
+                    }}
                   >
-                    <Mic size={19} />
+                    {listening ? <Square size={19} /> : <Mic size={19} />}
                   </button>
-                  <span className="composer-hint">Shift + Enter لسطر جديد</span>
+
+                  <button
+                    className="icon-btn"
+                    title={speaking ? "إيقاف الصوت" : "تشغيل أو إيقاف الرد الصوتي"}
+                    onClick={() => {
+                      if (speaking) {
+                        stopSpeaking();
+                      } else {
+                        setVoiceEnabled(!voiceEnabled);
+                        if (voiceEnabled) stopSpeaking();
+                      }
+                    }}
+                  >
+                    {speaking
+                      ? <VolumeX size={19} />
+                      : <Volume2 size={19} />}
+                  </button>
+
+                  <span className="composer-hint">
+                    {listening
+                      ? "أتحدث إليك الآن..."
+                      : "Shift + Enter لسطر جديد"}
+                  </span>
                 </div>
 
                 <div className="tools-left">
@@ -531,11 +779,26 @@ export default function App() {
                     disabled={!input.trim() || loading}
                     title="إرسال"
                   >
-                    {loading ? <Sparkles size={19} /> : <Send size={19} />}
+                    {loading
+                      ? <Sparkles size={19} />
+                      : <Send size={19} />}
                   </button>
                 </div>
               </div>
             </div>
+
+            {voiceStatus && (
+              <div
+                style={{
+                  textAlign: "center",
+                  fontSize: "12px",
+                  marginTop: "8px",
+                  color: listening ? "#31c48d" : "var(--text-muted, #999)"
+                }}
+              >
+                {voiceStatus}
+              </div>
+            )}
 
             <div className="disclaimer">
               <ShieldCheck size={13} />
