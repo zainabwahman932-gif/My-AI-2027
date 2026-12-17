@@ -1,19 +1,18 @@
-
 import React, { useState, useEffect, useRef } from "react";
-
 import {
   Menu, Plus, MessageSquare, Image, Code2, Globe,
   Mic, Send, Paperclip, Sparkles, BrainCircuit,
   Sun, Moon, User, Zap, Copy, Check, Trash2,
   GraduationCap, FileText, ChevronRight, X,
   WandSparkles, History, Command, ShieldCheck,
-  Volume2, VolumeX, Square
+  Volume2, VolumeX, Square, Download, Images
 } from "lucide-react";
 
 import "./style.css";
 
 const AI_SERVER =
   "https://my-ai-2027.zainabwahman932-c9a.workers.dev";
+
 const toolsList = [
   { id: "images", title: "استوديو الصور", desc: "إنشاء الصور بالذكاء الاصطناعي", icon: Image, color: "purple" },
   { id: "coding", title: "مختبر البرمجة", desc: "كتابة الأكواد وتصحيحها", icon: Code2, color: "blue" },
@@ -39,15 +38,28 @@ function makeChat() {
   };
 }
 
+function readStorage(key, fallback) {
+  try {
+    const value = localStorage.getItem(key);
+    return value ? JSON.parse(value) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 function isImageRequest(text) {
-  return /ارسم|ارسم لي|أنشئ صورة|انشئ صورة|اصنع صورة|ولد صورة|توليد صورة|اعمل صورة|صمم صورة|صورة ل|صورة عن|generate image|create image|draw an image|make an image/i.test(text);
+  return /ارسم|أنشئ صورة|انشئ صورة|اصنع صورة|ولد صورة|توليد صورة|اعمل صورة|صمم صورة|صورة ل|صورة عن|generate image|create image|draw an image|make an image/i.test(text);
 }
 
 function normalizeImage(image) {
   if (!image) return null;
 
   if (typeof image === "string") {
-    if (image.startsWith("data:") || image.startsWith("https://") || image.startsWith("http://")) {
+    if (
+      image.startsWith("data:") ||
+      image.startsWith("https://") ||
+      image.startsWith("http://")
+    ) {
       return image;
     }
 
@@ -71,22 +83,18 @@ export default function App() {
   const [speaking, setSpeaking] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
 
-  const [chats, setChats] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem("nexus_chats")) || [makeChat()];
-    } catch {
-      return [makeChat()];
-    }
-  });
+  const [chats, setChats] = useState(() =>
+    readStorage("nexus_chats", [makeChat()])
+  );
 
   const [activeId, setActiveId] = useState(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem("nexus_chats"));
-      return saved?.[0]?.id || null;
-    } catch {
-      return null;
-    }
+    const saved = readStorage("nexus_chats", []);
+    return saved?.[0]?.id || null;
   });
+
+  const [gallery, setGallery] = useState(() =>
+    readStorage("nexus_gallery", [])
+  );
 
   const bottomRef = useRef(null);
   const textareaRef = useRef(null);
@@ -101,7 +109,7 @@ export default function App() {
     activeChatRef.current = activeChat;
   }, [activeChat]);
 
-  // حفظ المحادثات النصية دون تخزين الصور الكبيرة
+  // حفظ المحادثات
   useEffect(() => {
     try {
       const safeChats = chats.map(chat => ({
@@ -112,11 +120,26 @@ export default function App() {
         })
       }));
 
-      localStorage.setItem("nexus_chats", JSON.stringify(safeChats));
+      localStorage.setItem(
+        "nexus_chats",
+        JSON.stringify(safeChats)
+      );
     } catch (error) {
-      console.warn("تعذر حفظ سجل المحادثات:", error);
+      console.warn("تعذر حفظ المحادثات:", error);
     }
   }, [chats]);
+
+  // حفظ معرض الصور مستقلًا
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        "nexus_gallery",
+        JSON.stringify(gallery)
+      );
+    } catch (error) {
+      console.warn("مساحة التخزين لا تكفي لحفظ كل الصور:", error);
+    }
+  }, [gallery]);
 
   useEffect(() => {
     if (!activeId && chats.length) {
@@ -131,11 +154,8 @@ export default function App() {
   useEffect(() => {
     return () => {
       if (recognitionRef.current) {
-        recognitionRef.current.onresult = null;
-        recognitionRef.current.onend = null;
         recognitionRef.current.stop();
       }
-
       window.speechSynthesis?.cancel();
     };
   }, []);
@@ -151,9 +171,7 @@ export default function App() {
   }
 
   function stopSpeaking() {
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
-    }
+    window.speechSynthesis?.cancel();
     setSpeaking(false);
   }
 
@@ -165,17 +183,13 @@ export default function App() {
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = "ar-EG";
     utterance.rate = 0.95;
-    utterance.pitch = 1;
-    utterance.volume = 1;
 
     const voices = window.speechSynthesis.getVoices();
     const arabicVoice = voices.find(voice =>
       voice.lang.toLowerCase().startsWith("ar")
     );
 
-    if (arabicVoice) {
-      utterance.voice = arabicVoice;
-    }
+    if (arabicVoice) utterance.voice = arabicVoice;
 
     utterance.onstart = () => setSpeaking(true);
     utterance.onend = () => setSpeaking(false);
@@ -218,6 +232,10 @@ export default function App() {
     setSidebarOpen(false);
   }
 
+  function deleteImage(id) {
+    setGallery(old => old.filter(item => item.id !== id));
+  }
+
   async function sendMessage(text = input) {
     const clean = text.trim();
     const chat = activeChatRef.current;
@@ -226,7 +244,6 @@ export default function App() {
 
     const chatId = chat.id;
     const previousMessages = chat.messages;
-
     const imageRequest = isImageRequest(clean);
     const action = imageRequest ? "image" : "chat";
 
@@ -283,12 +300,25 @@ export default function App() {
         throw new Error(
           data.error ||
           data.reply ||
-          "لم تصل صورة من الخادم. تأكد من تفعيل خدمة توليد الصور في Cloudflare."
+          "لم تصل الصورة من الخادم."
         );
       }
 
       if (!data.reply && !generatedImage) {
         throw new Error("لم يصل رد من الذكاء الاصطناعي");
+      }
+
+      // إضافة الصورة إلى معرض الصور المستقل
+      if (generatedImage) {
+        setGallery(old => [
+          {
+            id: Date.now().toString(),
+            image: generatedImage,
+            prompt: clean,
+            date: new Date().toLocaleDateString("ar-EG")
+          },
+          ...old
+        ]);
       }
 
       const assistantMessage = {
@@ -331,7 +361,7 @@ export default function App() {
       window.webkitSpeechRecognition;
 
     if (!SpeechRecognition) {
-      setVoiceStatus("المتصفح لا يدعم التعرف على الصوت. جرّب Google Chrome.");
+      setVoiceStatus("المتصفح لا يدعم التعرف على الصوت.");
       return;
     }
 
@@ -351,7 +381,6 @@ export default function App() {
     recognition.lang = "ar-EG";
     recognition.continuous = false;
     recognition.interimResults = true;
-    recognition.maxAlternatives = 1;
 
     transcriptRef.current = "";
     recognitionRef.current = recognition;
@@ -386,14 +415,7 @@ export default function App() {
 
     recognition.onerror = event => {
       setListening(false);
-
-      if (event.error === "not-allowed") {
-        setVoiceStatus("اسمح للتطبيق باستخدام الميكروفون.");
-      } else if (event.error === "no-speech") {
-        setVoiceStatus("لم أسمع صوتًا. حاول مرة أخرى.");
-      } else {
-        setVoiceStatus("حدثت مشكلة في الميكروفون: " + event.error);
-      }
+      setVoiceStatus("مشكلة في الميكروفون: " + event.error);
     };
 
     recognition.onend = () => {
@@ -403,7 +425,6 @@ export default function App() {
 
       if (spokenText) {
         setInput("");
-        setVoiceStatus("تم التعرف على كلامك، جارٍ إرسال الرسالة...");
         sendMessage(spokenText);
       } else {
         setVoiceStatus("انتهى الاستماع. حاول مرة أخرى.");
@@ -416,24 +437,18 @@ export default function App() {
       recognition.start();
     } catch {
       setListening(false);
-      setVoiceStatus("تعذر تشغيل الميكروفون. حاول مرة أخرى.");
+      setVoiceStatus("تعذر تشغيل الميكروفون.");
     }
   }
 
   function stopListening() {
-    if (recognitionRef.current) {
-      recognitionRef.current.stop();
-    }
-
+    recognitionRef.current?.stop();
     setListening(false);
   }
 
   function toggleListening() {
-    if (listening) {
-      stopListening();
-    } else {
-      startListening();
-    }
+    if (listening) stopListening();
+    else startListening();
   }
 
   async function copyMessage(message, id) {
@@ -532,6 +547,18 @@ export default function App() {
             <Sparkles size={18} />
             <span>مركز الأدوات</span>
           </button>
+
+          <button
+            className={`side-link ${page === "gallery" ? "active" : ""}`}
+            onClick={() => {
+              setPage("gallery");
+              setSidebarOpen(false);
+            }}
+          >
+            <Images size={18} />
+            <span>معرض الصور</span>
+            <span style={{ marginRight: "auto" }}>{gallery.length}</span>
+          </button>
         </div>
 
         <div className="side-section">
@@ -620,7 +647,113 @@ export default function App() {
 
         <div className="workspace">
 
-          {page === "tools" ? (
+          {page === "gallery" ? (
+            <section className="tools-page">
+              <div className="page-heading">
+                <div className="welcome-tag">
+                  <Images size={14} />
+                  NEXUS IMAGE GALLERY
+                </div>
+
+                <h1>معرض <span>الصور</span></h1>
+
+                <p>
+                  جميع الصور التي أنشأتها في مكان واحد.
+                </p>
+              </div>
+
+              {gallery.length === 0 ? (
+                <div className="welcome">
+                  <div className="welcome-logo">
+                    <div className="logo-core">
+                      <Images size={43} />
+                    </div>
+                  </div>
+
+                  <h2>معرضك فارغ حاليًا</h2>
+                  <p className="welcome-desc">
+                    أنشئ صورتك الأولى وستظهر هنا تلقائيًا.
+                  </p>
+
+                  <button
+                    className="new-chat"
+                    onClick={() => {
+                      setPage("chat");
+                      setInput("أنشئ صورة ");
+                    }}
+                  >
+                    <Image size={18} />
+                    إنشاء صورة جديدة
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <p className="tools-note">
+                    عدد الصور: {gallery.length}
+                  </p>
+
+                  <div className="tools-grid">
+                    {gallery.map(item => (
+                      <div
+                        key={item.id}
+                        className="tool-card"
+                        style={{ display: "block" }}
+                      >
+                        <a
+                          href={item.image}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          <img
+                            src={item.image}
+                            alt={item.prompt}
+                            style={{
+                              width: "100%",
+                              display: "block",
+                              borderRadius: "14px"
+                            }}
+                          />
+                        </a>
+
+                        <p style={{ marginTop: "12px" }}>
+                          {item.prompt}
+                        </p>
+
+                        <small>{item.date}</small>
+
+                        <div
+                          style={{
+                            display: "flex",
+                            gap: "10px",
+                            marginTop: "12px",
+                            flexWrap: "wrap"
+                          }}
+                        >
+                          <a
+                            href={item.image}
+                            download={`MY-AI-${item.id}.png`}
+                          >
+                            <Download size={15} />
+                            حفظ الصورة
+                          </a>
+
+                          <button
+                            className="tool-btn"
+                            onClick={() => deleteImage(item.id)}
+                          >
+                            <Trash2 size={15} />
+                            حذف
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
+            </section>
+
+          ) : page === "tools" ? (
+
             <section className="tools-page">
               <div className="page-heading">
                 <div className="welcome-tag">
@@ -629,7 +762,10 @@ export default function App() {
                 </div>
 
                 <h1>مركز <span>الأدوات الذكية</span></h1>
-                <p>اكتشف أدوات NEXUS المصممة لمساعدتك في كل شيء.</p>
+
+                <p>
+                  اكتشف أدوات NEXUS المصممة لمساعدتك في كل شيء.
+                </p>
               </div>
 
               <div className="tools-grid">
@@ -642,7 +778,9 @@ export default function App() {
                       className={`tool-card tool-${tool.color}`}
                       onClick={() => openTool(tool.id)}
                     >
-                      <div className="tool-icon"><Icon size={25} /></div>
+                      <div className="tool-icon">
+                        <Icon size={25} />
+                      </div>
 
                       <div className="tool-card-text">
                         <strong>{tool.title}</strong>
@@ -659,6 +797,7 @@ export default function App() {
                 أدوات NEXUS الذكية في مكان واحد.
               </p>
             </section>
+
           ) : (
             <>
               {currentMessages.length === 0 ? (
@@ -712,6 +851,7 @@ export default function App() {
                     })}
                   </div>
                 </section>
+
               ) : (
                 <section className="chat-messages">
                   {currentMessages.map(message => (
@@ -735,36 +875,23 @@ export default function App() {
                         </div>
 
                         {message.image && (
-                          <div style={{
-                            marginTop: "14px",
-                            maxWidth: "100%"
-                          }}>
-                            <img
-                              src={message.image}
-                              alt="الصورة التي أنشأها MY AI"
-                              style={{
-                                display: "block",
-                                width: "100%",
-                                maxWidth: "560px",
-                                height: "auto",
-                                borderRadius: "16px",
-                                border: "1px solid rgba(150,150,150,0.2)"
-                              }}
-                            />
-
+                          <div style={{ marginTop: "14px" }}>
                             <a
                               href={message.image}
-                              download="MY-AI-Generated-Image.png"
                               target="_blank"
                               rel="noreferrer"
-                              style={{
-                                display: "inline-block",
-                                marginTop: "10px",
-                                color: "inherit"
-                              }}
                             >
-                              <Image size={15} style={{ verticalAlign: "middle" }} />
-                              {" "}فتح الصورة أو حفظها
+                              <img
+                                src={message.image}
+                                alt="صورة MY AI"
+                                style={{
+                                  display: "block",
+                                  width: "100%",
+                                  maxWidth: "560px",
+                                  height: "auto",
+                                  borderRadius: "16px"
+                                }}
+                              />
                             </a>
                           </div>
                         )}
@@ -773,7 +900,9 @@ export default function App() {
                           <div className="message-actions">
                             <button
                               className="tool-btn"
-                              onClick={() => copyMessage(message.content, message.id)}
+                              onClick={() =>
+                                copyMessage(message.content, message.id)
+                              }
                             >
                               {copied === message.id
                                 ? <Check size={15} />
@@ -828,7 +957,6 @@ export default function App() {
         {page === "chat" && (
           <footer className="composer-area">
             <div className="composer">
-
               <textarea
                 ref={textareaRef}
                 value={input}
@@ -849,22 +977,19 @@ export default function App() {
 
                   <button
                     className="icon-btn"
-                    title="إرفاق ملف - قيد التطوير"
-                    onClick={() => alert("رفع الملفات وتحليلها قيد التطوير.")}
+                    title="إرفاق ملف"
+                    onClick={() => alert("رفع الملفات قيد التطوير.")}
                   >
                     <Paperclip size={19} />
                   </button>
 
                   <button
                     className="icon-btn"
-                    title={listening ? "إيقاف الاستماع" : "المحادثة الصوتية"}
+                    title="المحادثة الصوتية"
                     onClick={toggleListening}
                     disabled={loading}
                     style={{
-                      color: listening ? "#ff5252" : undefined,
-                      background: listening
-                        ? "rgba(255,70,70,0.12)"
-                        : undefined
+                      color: listening ? "#ff5252" : undefined
                     }}
                   >
                     {listening ? <Square size={19} /> : <Mic size={19} />}
@@ -872,7 +997,7 @@ export default function App() {
 
                   <button
                     className="icon-btn"
-                    title={voiceEnabled ? "إيقاف الرد الصوتي" : "تشغيل الرد الصوتي"}
+                    title="الرد الصوتي"
                     onClick={() => {
                       if (voiceEnabled) {
                         stopSpeaking();
@@ -914,8 +1039,7 @@ export default function App() {
                 style={{
                   textAlign: "center",
                   fontSize: "12px",
-                  marginTop: "8px",
-                  color: listening ? "#31c48d" : "var(--text-muted, #999)"
+                  marginTop: "8px"
                 }}
               >
                 {voiceStatus}
@@ -932,4 +1056,4 @@ export default function App() {
       </main>
     </div>
   );
-}
+    }
