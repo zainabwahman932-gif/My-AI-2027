@@ -45,6 +45,27 @@ jobs:
       - name: Add Android Platform
         run: npx cap add android
 
+      - name: Add Microphone Permission
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          content = manifest.read_text()
+
+          permission = '<uses-permission android:name="android.permission.RECORD_AUDIO" />'
+
+          if permission not in content:
+              content = content.replace(
+                  '<application',
+                  permission + '\n    <application',
+                  1
+              )
+
+          manifest.write_text(content)
+          print("Microphone permission added.")
+          PY
+
       - name: Generate Android Icon
         run: npx --yes @capawesome/capacitor-assets generate --android --iconBackgroundColor '#071a4a' --splashBackgroundColor '#071a4a'
 
