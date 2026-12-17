@@ -1,870 +1,1338 @@
 
 import React, { useState, useEffect, useRef } from "react";
-import {
-  Menu, Plus, MessageSquare, Image, Code2, Globe, Mic, Send,
-  Sparkles, BrainCircuit, Sun, Moon, User, Zap, Copy, Check,
-  Trash2, GraduationCap, FileText, X, Volume2, VolumeX,
-  Square, Download, Images, Music, Play, ExternalLink,
-  WandSparkles, Headphones, Mic2, Loader2, PenLine
-} from "lucide-react";
-
 import { Capacitor } from "@capacitor/core";
 import { SpeechRecognition } from "@capacitor-community/speech-recognition";
 import { TextToSpeech } from "@capacitor-community/text-to-speech";
+import {
+  Send, Copy, Check, Bot, User, Image as ImageIcon,
+  Mic, MicOff, Volume2, VolumeX, Plus, Trash2,
+  Menu, X, Moon, Sun, Home, MessageSquare,
+  Code2, Music, Wrench, Settings, Download,
+  ExternalLink, Sparkles, Paperclip, RefreshCw,
+  GalleryHorizontal, ChevronLeft
+} from "lucide-react";
 
 const AI_SERVER =
   "https://my-ai-2027.zainabwahman932-c9a.workers.dev";
 
 const MUSIC_URL = "https://heartmula.com/";
-const STORAGE = "my_ai_2027_nexus_ultra";
 
-const css = `
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap');
+const STORAGE = {
+  chats: "myai_nexus_chats_v3",
+  gallery: "myai_nexus_gallery_v3",
+  theme: "myai_nexus_theme_v3"
+};
 
-*{box-sizing:border-box}
-:root{
---bg:#090f1e;--panel:#111b2e;--panel2:#192640;
---text:#f3f5ff;--muted:#94a3ba;--line:#283650;
---purple:#795cff;--green:#20d3a0
-}
-body{margin:0;background:var(--bg);color:var(--text);font-family:Cairo,sans-serif}
-button,input,textarea,select{font:inherit}
-button{cursor:pointer}
-.app{height:100dvh;display:flex;direction:rtl;overflow:hidden;background:var(--bg)}
-.sidebar{width:275px;flex-shrink:0;background:#0e1729;border-left:1px solid var(--line);padding:16px;display:flex;flex-direction:column;z-index:10}
-.brand{display:flex;align-items:center;gap:11px;margin-bottom:22px}
-.brand-logo{width:44px;height:44px;border-radius:15px;background:linear-gradient(135deg,#795cff,#20d3a0);display:grid;place-items:center}
-.brand h2{font-size:16px;margin:0;font-weight:900}
-.brand small{font-size:9px;color:var(--muted)}
-.newchat{background:linear-gradient(120deg,#7658ff,#5941d0);color:white;border:0;border-radius:13px;padding:12px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:9px}
-.section-label{font-size:11px;color:var(--muted);margin:22px 8px 9px}
-.nav{border:0;background:transparent;color:#b7c3d7;width:100%;padding:11px;border-radius:11px;display:flex;align-items:center;gap:12px;text-align:right;font-size:12px;margin:2px 0}
-.nav.active,.nav:hover{background:#25234c;color:white}
-.nav.active svg{color:#b5a4ff}
-.history{flex:1;overflow:auto}
-.history-item{display:flex;align-items:center;gap:8px;padding:9px;border-radius:9px;color:#aab6ca;font-size:11px;cursor:pointer}
-.history-item:hover{background:#202d44}
-.history-item span{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.history-item button{background:none;border:0;color:#8290a6}
-.side-bottom{border-top:1px solid var(--line);padding-top:10px}
-.main{flex:1;min-width:0;display:flex;flex-direction:column;position:relative}
-.topbar{height:65px;flex-shrink:0;border-bottom:1px solid var(--line);background:#0d1628;display:flex;align-items:center;justify-content:space-between;padding:0 18px}
-.top-title{font-size:14px;font-weight:800}
-.online{font-size:10px;color:var(--green)}
-.top-actions{display:flex;gap:8px}
-.icon-btn{width:37px;height:37px;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:white;display:grid;place-items:center}
-.content{flex:1;overflow:auto;padding:22px 15px 145px}
-.welcome{max-width:780px;margin:7vh auto 25px;text-align:center}
-.big-logo{width:76px;height:76px;border-radius:25px;margin:auto;background:linear-gradient(135deg,#795cff,#20d3a0);display:grid;place-items:center;box-shadow:0 12px 40px #795cff35}
-.welcome h1{font-size:28px;margin:18px 0 5px;font-weight:900}
-.gradient{background:linear-gradient(90deg,#b59bff,#48e0b6);background-clip:text;-webkit-background-clip:text;color:transparent}
-.welcome p,.subtext{color:var(--muted);font-size:12px}
-.prompt-grid{max-width:650px;margin:25px auto;display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
-.prompt{background:var(--panel);border:1px solid var(--line);color:white;border-radius:14px;padding:14px;text-align:right;display:flex;align-items:center;gap:11px}
-.prompt:hover,.tile:hover{border-color:#826aff}
-.prompt small{display:block;color:var(--muted);font-size:10px}
-.messages{max-width:850px;margin:auto;display:flex;flex-direction:column;gap:22px}
-.message{display:flex;gap:10px;align-items:flex-start}
-.avatar{width:34px;height:34px;flex-shrink:0;border-radius:11px;background:#29234e;color:#b6a5ff;display:grid;place-items:center}
-.avatar.user{background:#174c43;color:#72e6c1}
-.message-body{flex:1;min-width:0}
-.message-name{font-size:11px;color:var(--muted);margin-bottom:6px}
-.message-text{font-size:13px;line-height:2;white-space:pre-wrap;overflow-wrap:anywhere}
-.message-text pre{direction:ltr;text-align:left;overflow:auto;background:#080d18;padding:13px;border-radius:10px}
-.message-image{max-width:100%;width:430px;border-radius:14px;margin-top:10px}
-.message-actions{display:flex;gap:8px;margin-top:7px}
-.message-actions button{background:none;border:0;color:#8e9db5;padding:5px}
-.composer-wrap{position:absolute;bottom:0;left:0;right:0;padding:13px 15px 17px;background:linear-gradient(transparent,var(--bg) 20%)}
-.composer{max-width:850px;margin:auto;background:#131e32;border:1px solid #35435f;border-radius:18px;padding:10px}
-.composer textarea{width:100%;min-height:48px;max-height:140px;resize:none;border:0;outline:0;background:transparent;color:white;padding:8px;font-size:13px}
-.composer-bottom{display:flex;align-items:center;justify-content:space-between}
-.composer-tools{display:flex;gap:6px}
-.toolbtn{width:36px;height:35px;border:0;background:transparent;color:#9cabc2;border-radius:9px;display:grid;place-items:center}
-.toolbtn:hover{background:#26334a}
-.send{width:39px;height:39px;border:0;border-radius:12px;background:linear-gradient(135deg,#795cff,#5941d0);color:white;display:grid;place-items:center}
-.send:disabled{opacity:.4}
-.hint{text-align:center;font-size:9px;color:#71819a;margin-top:7px}
-.heading{max-width:850px;margin:8px auto 22px}
-.heading h1{font-size:23px;margin:0 0 5px}
-.heading p{font-size:11px;color:var(--muted)}
-.grid{max-width:850px;margin:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:12px}
-.tile{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:18px;color:white;text-align:right}
-.tile svg{color:#aa96ff}
-.tile h3{font-size:13px;margin:12px 0 4px}
-.tile p{font-size:10px;color:var(--muted);margin:0}
-.gallery-card{background:var(--panel);border:1px solid var(--line);border-radius:13px;overflow:hidden}
-.gallery-card img{width:100%;aspect-ratio:1;object-fit:cover}
-.gallery-card div{padding:9px;font-size:10px;display:flex;justify-content:space-between;gap:6px}
-.empty{text-align:center;color:var(--muted);padding:55px 15px}
-.music-panel{max-width:700px;margin:auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px}
-.music-hero{text-align:center;padding:15px 0 22px}
-.music-icon{width:65px;height:65px;margin:auto;border-radius:21px;background:linear-gradient(135deg,#9a54ff,#e34d9c);display:grid;place-items:center}
-.music-hero h2{font-size:21px;margin:12px 0 4px}
-.field-label{font-size:12px;font-weight:700;margin:15px 0 7px;display:block}
-.field,.music-panel textarea,.music-panel select{width:100%;background:#0b1425;border:1px solid var(--line);border-radius:11px;color:white;padding:12px;outline:none;font-size:12px}
-.music-panel textarea{min-height:110px;resize:vertical}
-.music-panel select{appearance:auto}
-.music-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:17px}
-.primary-btn,.secondary-btn{border:0;border-radius:11px;padding:11px 15px;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px}
-.primary-btn{background:linear-gradient(120deg,#795cff,#a14bda);color:white;flex:1}
-.secondary-btn{background:#26334c;color:white;border:1px solid #394762}
-.note{background:#18243a;border:1px solid var(--line);border-radius:11px;padding:12px;color:#b4c1d5;font-size:10px;line-height:1.9;margin-top:15px}
-.recording{color:#ff6d78!important}
-.loading{display:flex;gap:5px;padding:12px}
-.loading i{width:7px;height:7px;border-radius:50%;background:#a994ff;animation:bounce .7s infinite alternate}
-.loading i:nth-child(2){animation-delay:.2s}.loading i:nth-child(3){animation-delay:.4s}
-@keyframes bounce{to{transform:translateY(-6px);opacity:.4}}
-.mobile{display:none}
-@media(max-width:760px){
-.sidebar{position:absolute;top:0;bottom:0;right:0;box-shadow:-15px 0 40px #0009;transition:.2s}
-.sidebar.closed{transform:translateX(110%)}
-.mobile{display:grid}
-.topbar{padding:0 11px}
-.content{padding:17px 11px 140px}
-.welcome{margin-top:5vh}
-.welcome h1{font-size:24px}
-.prompt{padding:11px;font-size:10px}
-.composer-wrap{padding:9px 9px 14px}
-.music-panel{padding:14px}
-}
-`;
-
-function readSaved() {
+function readStorage(key, fallback) {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE)) || {};
+    const value = localStorage.getItem(key);
+    return value ? JSON.parse(value) : fallback;
   } catch {
-    return {};
+    return fallback;
   }
 }
 
-function newChat() {
-  return {
-    id: Date.now().toString(),
-    title: "محادثة جديدة",
-    messages: []
-  };
+function saveStorage(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (error) {
+    console.error("Storage error:", error);
+  }
 }
 
-function extractImage(data) {
-  if (!data) return null;
-  if (typeof data === "string") return data;
-  return data.url || data.imageUrl || data.image_url ||
-    data.dataUrl || data.image || data.data || null;
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    try {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      const result = document.execCommand("copy");
+      area.remove();
+      return result;
+    } catch {
+      return false;
+    }
+  }
+}
+
+/* تنسيق النص وإظهار كل كود في مربع مستقل */
+function InlineText({ text }) {
+  const parts = text.split(/(\*\*.*?\*\*|`[^`]+`)/g);
+
+  return (
+    <>
+      {parts.map((part, index) => {
+        if (part.startsWith("**") && part.endsWith("**")) {
+          return <strong key={index}>{part.slice(2, -2)}</strong>;
+        }
+        if (part.startsWith("`") && part.endsWith("`")) {
+          return <code className="inline-code" key={index}>
+            {part.slice(1, -1)}
+          </code>;
+        }
+        return <React.Fragment key={index}>{part}</React.Fragment>;
+      })}
+    </>
+  );
+}
+
+function CodeMessage({ content, onCopy }) {
+  const segments = [];
+  const regex = /```([a-zA-Z0-9_+#.-]*)\s*\n?([\s\S]*?)```/g;
+  let lastIndex = 0;
+  let match;
+  let codeNumber = 0;
+
+  while ((match = regex.exec(content)) !== null) {
+    if (match.index > lastIndex) {
+      segments.push({
+        type: "text",
+        value: content.slice(lastIndex, match.index)
+      });
+    }
+
+    segments.push({
+      type: "code",
+      language: match[1] || "code",
+      value: match[2].replace(/\n$/, ""),
+      id: codeNumber++
+    });
+
+    lastIndex = regex.lastIndex;
+  }
+
+  if (lastIndex < content.length) {
+    segments.push({
+      type: "text",
+      value: content.slice(lastIndex)
+    });
+  }
+
+  return (
+    <div className="message-content">
+      {segments.map((segment, index) => {
+        if (segment.type === "code") {
+          return (
+            <CodeBox
+              key={index}
+              language={segment.language}
+              code={segment.value}
+              onCopy={onCopy}
+            />
+          );
+        }
+
+        return (
+          <div className="text-segment" key={index}>
+            {segment.value.split("\n").map((line, lineIndex) => {
+              const trimmed = line.trim();
+
+              if (!trimmed) {
+                return <div className="small-space" key={lineIndex} />;
+              }
+
+              if (/^#{1,3}\s/.test(trimmed)) {
+                return (
+                  <h3 key={lineIndex}>
+                    <InlineText text={trimmed.replace(/^#{1,3}\s/, "")} />
+                  </h3>
+                );
+              }
+
+              if (/^[-*]\s/.test(trimmed)) {
+                return (
+                  <div className="text-list" key={lineIndex}>
+                    <span>•</span>
+                    <InlineText text={trimmed.slice(2)} />
+                  </div>
+                );
+              }
+
+              return (
+                <p key={lineIndex}>
+                  <InlineText text={line} />
+                </p>
+              );
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function CodeBox({ language, code, onCopy }) {
+  const [copied, setCopied] = useState(false);
+
+  async function handleCopy() {
+    const success = await copyText(code);
+    if (success) {
+      setCopied(true);
+      onCopy?.();
+      setTimeout(() => setCopied(false), 1800);
+    }
+  }
+
+  return (
+    <div className="code-box" dir="ltr">
+      <div className="code-header">
+        <span className="code-language">
+          <Code2 size={15} />
+          {language}
+        </span>
+        <button className="copy-code-button" onClick={handleCopy}>
+          {copied ? <Check size={15} /> : <Copy size={15} />}
+          {copied ? "تم النسخ" : "نسخ الكود"}
+        </button>
+      </div>
+      <pre>
+        <code>{code}</code>
+      </pre>
+    </div>
+  );
 }
 
 export default function App() {
-  const saved = useRef(readSaved()).current;
+  const [page, setPage] = useState("home");
+  const [dark, setDark] = useState(
+    () => readStorage(STORAGE.theme, false)
+  );
 
-  const [page, setPage] = useState("chat");
-  const [sidebar, setSidebar] = useState(false);
+  const [chats, setChats] = useState(
+    () => readStorage(STORAGE.chats, [])
+  );
+
+  const [gallery, setGallery] = useState(
+    () => readStorage(STORAGE.gallery, [])
+  );
+
+  const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [imageLoading, setImageLoading] = useState(false);
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
-  const [voice, setVoice] = useState(true);
-  const [chats, setChats] = useState(saved.chats || []);
-  const [activeId, setActiveId] = useState(saved.activeId || null);
-  const [gallery, setGallery] = useState(saved.gallery || []);
-  const [lyrics, setLyrics] = useState("");
-  const [musicIdea, setMusicIdea] = useState("");
-  const [genre, setGenre] = useState("Pop");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [toast, setToast] = useState("");
+  const [musicLyrics, setMusicLyrics] = useState("");
+  const [musicPrompt, setMusicPrompt] = useState("");
+  const [musicGenre, setMusicGenre] = useState("Pop");
   const [musicVoice, setMusicVoice] = useState("Male");
-  const [musicMode, setMusicMode] = useState("write");
-  const [notice, setNotice] = useState("");
+  const [musicMode, setMusicMode] = useState("ai");
 
-  const textareaRef = useRef(null);
-  const bottomRef = useRef(null);
-  const listenerRef = useRef(null);
-
-  const activeChat = chats.find(c => c.id === activeId);
+  const fileInput = useRef(null);
+  const messagesEnd = useRef(null);
+  const recognitionRef = useRef(null);
 
   useEffect(() => {
-    localStorage.setItem(STORAGE, JSON.stringify({
-      chats, activeId, gallery
-    }));
-  }, [chats, activeId, gallery]);
+    saveStorage(STORAGE.chats, chats);
+  }, [chats]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [activeChat?.messages, loading]);
+    saveStorage(STORAGE.gallery, gallery);
+  }, [gallery]);
 
-  function createChat() {
-    const c = newChat();
-    setChats(old => [c, ...old]);
-    setActiveId(c.id);
-    setPage("chat");
-    setSidebar(false);
-    setInput("");
+  useEffect(() => {
+    saveStorage(STORAGE.theme, dark);
+  }, [dark]);
+
+  useEffect(() => {
+    messagesEnd.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, loading]);
+
+  function notify(message) {
+    setToast(message);
+    setTimeout(() => setToast(""), 2200);
   }
 
-  function updateChat(id, messages, title) {
-    setChats(old => old.map(c => c.id === id
-      ? { ...c, messages, title: title || c.title }
-      : c
-    ));
+  function changePage(nextPage) {
+    setPage(nextPage);
+    setMenuOpen(false);
   }
 
-  function stopSpeaking() {
-    try {
-      TextToSpeech.stop();
-      window.speechSynthesis?.cancel();
-    } catch {}
-    setSpeaking(false);
+  function newChat() {
+    setMessages([]);
+    changePage("chat");
   }
 
-  async function speakText(text) {
-    if (!voice || !text) return;
-    const clean = String(text)
-      .replace(/```[\s\S]*?```/g, "تم إرسال كود برمجي.")
-      .replace(/[*#_`]/g, "")
-      .slice(0, 3000);
+  function saveCurrentChat(nextMessages) {
+    if (!nextMessages.length) return;
 
-    try {
-      stopSpeaking();
-      setSpeaking(true);
-      if (Capacitor.isNativePlatform()) {
-        await TextToSpeech.speak({
-          text: clean,
-          lang: "ar-EG",
-          rate: 0.95,
-          pitch: 1
-        });
-      } else if ("speechSynthesis" in window) {
-        const u = new SpeechSynthesisUtterance(clean);
-        u.lang = "ar-EG";
-        u.onend = () => setSpeaking(false);
-        u.onerror = () => setSpeaking(false);
-        window.speechSynthesis.speak(u);
-        return;
-      }
-    } catch (e) {
-      console.log(e);
+    const firstUserMessage =
+      nextMessages.find(item => item.role === "user")?.content || "محادثة جديدة";
+
+    setChats(previous => {
+      const id = Date.now();
+      return [
+        {
+          id,
+          title: firstUserMessage.slice(0, 45),
+          messages: nextMessages,
+          date: new Date().toISOString()
+        },
+        ...previous
+      ].slice(0, 50);
+    });
+  }
+
+  function openSavedChat(chat) {
+    setMessages(chat.messages || []);
+    changePage("chat");
+  }
+
+  function deleteChat(id) {
+    setChats(previous => previous.filter(chat => chat.id !== id));
+    notify("تم حذف المحادثة");
+  }
+
+  async function sendToAI(text, history = messages) {
+    const response = await fetch(AI_SERVER, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "chat",
+        message: text,
+        prompt: text,
+        history: history.map(item => ({
+          role: item.role,
+          content: item.content
+        }))
+      })
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || data.error) {
+      throw new Error(data.error || "حدث خطأ في الاتصال بالمساعد");
     }
-    setSpeaking(false);
+
+    return data.reply || data.response || data.text || data.message ||
+      "لم يصل رد من المساعد.";
   }
 
-  async function sendMessage(text = input, forceImage = false) {
-    const message = String(text || "").trim();
-    if (!message || loading) return;
+  async function sendMessage(customText) {
+    const text = (customText ?? input).trim();
+    if (!text || loading) return;
 
-    let chat = activeChat;
-    if (!chat) {
-      chat = newChat();
-      setChats(old => [chat, ...old]);
-      setActiveId(chat.id);
-    }
+    const userMessage = {
+      role: "user",
+      content: text,
+      id: Date.now()
+    };
 
-    const id = chat.id;
-    const previous = chat.messages || [];
-    const userMsg = { role: "user", content: message };
-    const updated = [...previous, userMsg];
+    const nextMessages = [...messages, userMessage];
 
-    updateChat(
-      id,
-      updated,
-      previous.length ? chat.title : message.slice(0, 35)
-    );
-
+    setMessages(nextMessages);
     setInput("");
-    setPage("chat");
     setLoading(true);
-    stopSpeaking();
+    changePage("chat");
 
-    const imageRequest = forceImage ||
-      /ارسم|أنشئ صورة|انشئ صورة|ولد صورة|توليد صورة|generate image|draw/i.test(message);
+    try {
+      const answer = await sendToAI(text, messages);
+
+      const aiMessage = {
+        role: "assistant",
+        content: answer,
+        id: Date.now() + 1
+      };
+
+      const completed = [...nextMessages, aiMessage];
+      setMessages(completed);
+      saveCurrentChat(completed);
+    } catch (error) {
+      const errorMessage = {
+        role: "assistant",
+        content: "حدث خطأ: " + error.message,
+        id: Date.now() + 1
+      };
+      setMessages([...nextMessages, errorMessage]);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function generateImage() {
+    const prompt = input.trim();
+    if (!prompt || imageLoading) return;
+
+    setImageLoading(true);
+    setInput("");
+    changePage("chat");
+
+    const userMessage = {
+      role: "user",
+      content: "🎨 أنشئ صورة: " + prompt,
+      id: Date.now()
+    };
+
+    setMessages(previous => [...previous, userMessage]);
 
     try {
       const response = await fetch(AI_SERVER, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: imageRequest ? "image" : "chat",
-          message,
-          prompt: message,
-          history: previous.slice(-20).map(m => ({
-            role: m.role,
-            content: m.content
-          }))
+          action: "image",
+          prompt,
+          message: prompt
         })
       });
 
       const data = await response.json();
+
       if (!response.ok || data.error) {
-        throw new Error(data.error || "تعذر الاتصال بالسيرفر");
+        throw new Error(data.error || "فشل توليد الصورة");
       }
 
-      const image = extractImage(
-        data.image || data.imageUrl || data.image_url ||
-        data.dataUrl || data.result
-      );
+      let image =
+        data.image ||
+        data.imageUrl ||
+        data.image_url ||
+        data.dataUrl ||
+        data.result;
 
-      const answer = data.reply || data.response || data.text ||
-        data.message || (image ? "تم إنشاء الصورة." : "");
-
-      if (!answer && !image) {
-        throw new Error("لم يصل رد مفهوم من السيرفر.");
+      if (typeof image === "object" && image !== null) {
+        image = image.url || image.image || image.data;
       }
 
-      const assistantMsg = {
+      if (image && !image.startsWith("data:") &&
+          !image.startsWith("http")) {
+        image = "data:image/png;base64," + image;
+      }
+
+      if (!image) {
+        throw new Error("لم يتم استلام رابط الصورة من الخادم");
+      }
+
+      const imageMessage = {
         role: "assistant",
-        content: answer || "تم إنشاء الصورة بنجاح.",
-        image
+        content: "تم إنشاء الصورة المطلوبة.",
+        image,
+        id: Date.now() + 1
       };
 
-      updateChat(id, [...updated, assistantMsg]);
+      setMessages(previous => [...previous, imageMessage]);
 
-      if (image) {
-        setGallery(old => [{
-          id: Date.now().toString(),
-          url: image,
-          prompt: message
-        }, ...old]);
-      }
-
-      if (answer) speakText(answer);
-    } catch (e) {
-      updateChat(id, [...updated, {
-        role: "assistant",
-        content: "حدث خطأ: " + (e.message || "تحقق من الإنترنت والسيرفر.")
-      }]);
+      setGallery(previous => [
+        { id: Date.now(), image, prompt, date: new Date().toISOString() },
+        ...previous
+      ]);
+    } catch (error) {
+      setMessages(previous => [
+        ...previous,
+        {
+          role: "assistant",
+          content: "تعذر إنشاء الصورة: " + error.message,
+          id: Date.now() + 1
+        }
+      ]);
     } finally {
-      setLoading(false);
+      setImageLoading(false);
     }
   }
 
-  async function generateLyrics() {
-    if (!musicIdea.trim() && !lyrics.trim()) {
-      setNotice("اكتب فكرة الأغنية أو كلماتها أولًا.");
-      return;
-    }
-
-    if (musicMode === "write") {
-      const prompt =
-        "اكتب كلمات أغنية عربية أصلية قابلة للغناء. " +
-        "الفكرة: " + musicIdea +
-        ". النوع الموسيقي: " + genre +
-        ". اجعل الكلمات منظمة إلى مقاطع ولا تشرح خارج الأغنية.";
-
-      setPage("chat");
-      await sendMessage(prompt);
-    } else {
-      const prompt =
-        "حسّن ونظم كلمات الأغنية التالية لتصبح قابلة للغناء، " +
-        "مع الحفاظ على معناها:\n" + lyrics;
-
-      setPage("chat");
-      await sendMessage(prompt);
-    }
-  }
-
-  function openMusicService() {
-    const text = musicMode === "write"
-      ? musicIdea
-      : lyrics;
-
-    const details = [
-      "Arabic song",
-      "Genre: " + genre,
-      "Voice: " + musicVoice,
-      text
-    ].filter(Boolean).join("\n");
-
-    try {
-      navigator.clipboard?.writeText(details);
-    } catch {}
-
-    window.open(MUSIC_URL, "_blank", "noopener,noreferrer");
-    setNotice("فتحنا خدمة الأغاني. يمكنك لصق وصفك أو كلماتك هناك.");
-  }
-
-  async function startListening() {
+  async function startVoice() {
     if (listening) {
-      stopListening();
+      stopVoice();
       return;
     }
 
     try {
       if (Capacitor.isNativePlatform()) {
-        const available = await SpeechRecognition.available();
-        if (!available.available) {
-          throw new Error("التعرف على الصوت غير متاح على الجهاز.");
-        }
-
-        let permission = await SpeechRecognition.checkPermissions();
-        if (permission.speechRecognition !== "granted") {
-          permission = await SpeechRecognition.requestPermissions();
-        }
+        const permission = await SpeechRecognition.requestPermissions();
 
         if (permission.speechRecognition !== "granted") {
-          throw new Error("اسمح للتطبيق باستخدام التعرف على الصوت.");
+          notify("يرجى السماح باستخدام الميكروفون");
+          return;
         }
 
         setListening(true);
-        listenerRef.current = await SpeechRecognition.addListener(
-          "partialResults",
-          result => {
-            if (result.matches?.[0]) setInput(result.matches[0]);
-          }
-        );
 
-        await SpeechRecognition.start({
+        const result = await SpeechRecognition.start({
           language: "ar-EG",
           maxResults: 1,
-          prompt: "تحدث إلى MY AI 2027",
-          popup: true,
-          partialResults: true
+          partialResults: false,
+          popup: false
         });
 
-        setListening(false);
-        await listenerRef.current?.remove();
-        listenerRef.current = null;
-      } else {
-        const API = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!API) throw new Error("المتصفح لا يدعم التعرف على الصوت.");
+        const spokenText = result.matches?.[0] || "";
+        if (spokenText) {
+          setInput(previous =>
+            previous ? previous + " " + spokenText : spokenText
+          );
+        }
 
-        const recognition = new API();
-        recognition.lang = "ar-EG";
-        recognition.interimResults = true;
-        recognition.onresult = e => {
-          let result = "";
-          for (let i = e.resultIndex; i < e.results.length; i++) {
-            result += e.results[i][0].transcript;
-          }
-          setInput(result);
-        };
-        recognition.onend = () => setListening(false);
-        recognition.onerror = () => setListening(false);
-        recognition.start();
-        window._myAIRecognition = recognition;
-        setListening(true);
+        setListening(false);
+        return;
       }
-    } catch (e) {
+
+      const SpeechRecognitionAPI =
+        window.SpeechRecognition || window.webkitSpeechRecognition;
+
+      if (!SpeechRecognitionAPI) {
+        notify("التعرف على الصوت غير مدعوم في هذا المتصفح");
+        return;
+      }
+
+      const recognition = new SpeechRecognitionAPI();
+      recognition.lang = "ar-EG";
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      recognitionRef.current = recognition;
+      setListening(true);
+
+      recognition.onresult = event => {
+        const spokenText = event.results[0][0].transcript;
+        setInput(previous =>
+          previous ? previous + " " + spokenText : spokenText
+        );
+      };
+
+      recognition.onerror = () => {
+        setListening(false);
+        notify("حدث خطأ في الميكروفون");
+      };
+
+      recognition.onend = () => setListening(false);
+      recognition.start();
+    } catch (error) {
       setListening(false);
-      setNotice(e.message);
+      notify("تعذر تشغيل الميكروفون: " + error.message);
     }
   }
 
-  async function stopListening() {
+  async function stopVoice() {
     try {
       if (Capacitor.isNativePlatform()) {
         await SpeechRecognition.stop();
-        await listenerRef.current?.remove();
       } else {
-        window._myAIRecognition?.stop();
+        recognitionRef.current?.stop();
       }
     } catch {}
     setListening(false);
   }
 
-  function deleteChat(id) {
-    const remaining = chats.filter(c => c.id !== id);
-    setChats(remaining);
-    if (activeId === id) setActiveId(remaining[0]?.id || null);
+  async function speakText(text) {
+    try {
+      if (speaking) {
+        await TextToSpeech.stop();
+        setSpeaking(false);
+        return;
+      }
+
+      setSpeaking(true);
+      await TextToSpeech.speak({
+        text,
+        lang: "ar-EG",
+        rate: 1.0,
+        pitch: 1.0,
+        volume: 1.0
+      });
+      setSpeaking(false);
+    } catch {
+      setSpeaking(false);
+      notify("تعذر تشغيل الصوت");
+    }
   }
 
-  function copyText(text) {
-    navigator.clipboard?.writeText(text).catch(() => {});
-    setNotice("تم نسخ النص.");
+  async function generateLyrics() {
+    if (!musicPrompt.trim() && musicMode === "user") {
+      notify("اكتب كلمات الأغنية أولاً");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const prompt = musicMode === "ai"
+        ? `اكتب كلمات أغنية أصلية باللغة العربية عن: ${musicPrompt || "الأمل والحياة"}. النوع الموسيقي: ${musicGenre}. اجعلها مقسمة إلى مقاطع وكورس. لا تقلد فناناً بعينه.`
+        : `حسّن ورتب كلمات الأغنية التالية لتصبح مناسبة للغناء بنوع ${musicGenre}:\n${musicPrompt}`;
+
+      const result = await sendToAI(prompt, []);
+      setMusicLyrics(result);
+      notify("تم تجهيز كلمات الأغنية");
+    } catch (error) {
+      notify("تعذر كتابة الكلمات: " + error.message);
+    } finally {
+      setLoading(false);
+    }
   }
 
-  const prompts = [
-    { icon: Code2, title: "مساعد البرمجة", sub: "كتابة وتصحيح الأكواد", text: "ساعدني في البرمجة: " },
-    { icon: GraduationCap, title: "المعلم الذكي", sub: "شرح الدروس وحل الأسئلة", text: "اشرح لي بطريقة سهلة: " },
-    { icon: Image, title: "توليد الصور", sub: "إنشاء صور بالذكاء الاصطناعي", text: "أنشئ صورة احترافية عن " },
-    { icon: Globe, title: "البحث والتحليل", sub: "تحليل الأفكار والمعلومات", text: "حلل هذا الموضوع: " }
-  ];
+  async function openMusicService() {
+    const text = musicLyrics || musicPrompt;
 
-  const tools = [
-    { icon: Code2, name: "البرمجة", desc: "كتابة الأكواد وتصحيحها", text: "ساعدني في البرمجة: " },
-    { icon: GraduationCap, name: "الدراسة", desc: "شرح الدروس وحل المسائل", text: "اشرح لي: " },
-    { icon: PenLine, name: "الكتابة", desc: "كتابة وتحرير النصوص", text: "اكتب لي: " },
-    { icon: Globe, name: "البحث", desc: "تحليل المعلومات", text: "ابحث وحلل: " },
-    { icon: Image, name: "الصور", desc: "إنشاء صور جديدة", text: "أنشئ صورة عن: " },
-    { icon: FileText, name: "التلخيص", desc: "تلخيص النصوص", text: "لخص هذا النص: " }
+    if (text) {
+      await copyText(
+        `Genre: ${musicGenre}\nVoice: ${musicVoice}\nLyrics:\n${text}`
+      );
+      notify("تم نسخ وصف الأغنية والكلمات");
+    }
+
+    window.open(MUSIC_URL, "_blank", "noopener,noreferrer");
+  }
+
+  function downloadImage(image, name = "my-ai-image.png") {
+    const link = document.createElement("a");
+    link.href = image;
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
+
+  function removeGalleryImage(id) {
+    setGallery(previous => previous.filter(item => item.id !== id));
+    notify("تم حذف الصورة");
+  }
+
+  const navItems = [
+    { id: "home", label: "الرئيسية", icon: Home },
+    { id: "chat", label: "الدردشة", icon: MessageSquare },
+    { id: "gallery", label: "الصور", icon: GalleryHorizontal },
+    { id: "music", label: "الأغاني", icon: Music },
+    { id: "tools", label: "الأدوات", icon: Wrench }
   ];
 
   return (
-    <>
+    <div className={dark ? "app dark" : "app"} dir="rtl">
       <style>{css}</style>
 
-      <div className="app">
-        <aside className={`sidebar ${sidebar ? "" : "closed"}`}>
-          <div className="brand">
-            <div className="brand-logo"><BrainCircuit size={25} /></div>
-            <div>
-              <h2>MY AI 2027</h2>
-              <small>NEXUS ULTRA</small>
-            </div>
-            <button className="icon-btn mobile" style={{ marginRight: "auto" }}
-              onClick={() => setSidebar(false)}>
-              <X size={17} />
-            </button>
+      <header className="topbar">
+        <button className="icon-button" onClick={() => setMenuOpen(!menuOpen)}>
+          {menuOpen ? <X /> : <Menu />}
+        </button>
+
+        <div className="brand">
+          <div className="brand-logo"><Sparkles size={22} /></div>
+          <div>
+            <strong>MY AI 2027</strong>
+            <small>NEXUS ULTRA</small>
           </div>
+        </div>
 
-          <button className="newchat" onClick={createChat}>
-            <Plus size={18} /> محادثة جديدة
+        <button className="icon-button" onClick={() => setDark(!dark)}>
+          {dark ? <Sun /> : <Moon />}
+        </button>
+      </header>
+
+      {menuOpen && (
+        <div className="side-menu">
+          <div className="side-menu-title">القائمة الرئيسية</div>
+          {navItems.map(item => {
+            const Icon = item.icon;
+            return (
+              <button key={item.id} onClick={() => changePage(item.id)}>
+                <Icon size={19} />
+                {item.label}
+              </button>
+            );
+          })}
+          <button onClick={() => changePage("history")}>
+            <MessageSquare size={19} /> المحادثات المحفوظة
           </button>
-
-          <div className="section-label">القائمة الرئيسية</div>
-
-          <button className={`nav ${page === "chat" ? "active" : ""}`}
-            onClick={() => { setPage("chat"); setSidebar(false); }}>
-            <MessageSquare size={18} /> الدردشة الذكية
+          <button onClick={() => changePage("settings")}>
+            <Settings size={19} /> الإعدادات
           </button>
+        </div>
+      )}
 
-          <button className={`nav ${page === "gallery" ? "active" : ""}`}
-            onClick={() => { setPage("gallery"); setSidebar(false); }}>
-            <Images size={18} /> معرض الصور
-          </button>
+      <main className="main">
+        {page === "home" && (
+          <section className="home-page">
+            <div className="hero">
+              <div className="hero-icon"><Sparkles size={36} /></div>
+              <h1>مرحباً بك في MY AI</h1>
+              <h2>NEXUS ULTRA 2027</h2>
+              <p>مساعدك الذكي للدردشة والبرمجة والإبداع وتوليد الصور.</p>
+              <button className="primary-button" onClick={newChat}>
+                <MessageSquare size={19} /> ابدأ محادثة جديدة
+              </button>
+            </div>
 
-          <button className={`nav ${page === "tools" ? "active" : ""}`}
-            onClick={() => { setPage("tools"); setSidebar(false); }}>
-            <Zap size={18} /> مركز الأدوات
-          </button>
+            <h3 className="section-title">ماذا تريد أن تفعل؟</h3>
+            <div className="feature-grid">
+              <Feature icon={<MessageSquare />} title="الدردشة الذكية"
+                desc="اسأل واحصل على إجابات" onClick={newChat} />
+              <Feature icon={<ImageIcon />} title="توليد الصور"
+                desc="حوّل أفكارك إلى صور" onClick={() => {
+                  changePage("chat");
+                  notify("اكتب وصف الصورة ثم اضغط زر الصورة");
+                }} />
+              <Feature icon={<Code2 />} title="كتابة الأكواد"
+                desc="برمجة وشرح ونسخ الأكواد" onClick={newChat} />
+              <Feature icon={<Music />} title="استوديو الأغاني"
+                desc="كتابة كلمات الأغاني" onClick={() => changePage("music")} />
+              <Feature icon={<GalleryHorizontal />} title="معرض الصور"
+                desc="صورك التي أنشأتها" onClick={() => changePage("gallery")} />
+              <Feature icon={<Wrench />} title="الأدوات"
+                desc="أدوات المساعد الذكي" onClick={() => changePage("tools")} />
+            </div>
+          </section>
+        )}
 
-          <button className={`nav ${page === "music" ? "active" : ""}`}
-            onClick={() => { setPage("music"); setSidebar(false); }}>
-            <Music size={18} /> استوديو الأغاني
-          </button>
+        {page === "chat" && (
+          <section className="chat-page">
+            <div className="chat-heading">
+              <div>
+                <h2>المساعد الذكي</h2>
+                <small>اسألني أي شيء، أنا هنا لمساعدتك</small>
+              </div>
+              <button className="new-chat-button" onClick={newChat}>
+                <Plus size={17} /> جديد
+              </button>
+            </div>
 
-          <div className="section-label">المحادثات السابقة</div>
+            <div className="messages">
+              {messages.length === 0 && (
+                <div className="empty-chat">
+                  <div className="empty-icon"><Bot size={38} /></div>
+                  <h3>كيف أستطيع مساعدتك؟</h3>
+                  <p>اكتب سؤالك أو اطلب كوداً أو صورة.</p>
+                </div>
+              )}
 
-          <div className="history">
-            {chats.map(c => (
-              <div className="history-item" key={c.id}
-                onClick={() => {
-                  setActiveId(c.id);
-                  setPage("chat");
-                  setSidebar(false);
-                }}>
-                <MessageSquare size={14} />
-                <span>{c.title}</span>
-                <button onClick={e => {
-                  e.stopPropagation();
-                  deleteChat(c.id);
-                }}>
-                  <Trash2 size={13} />
+              {messages.map(message => (
+                <div
+                  key={message.id}
+                  className={`message ${message.role === "user" ? "user-message" : "ai-message"}`}
+                >
+                  <div className="message-avatar">
+                    {message.role === "user" ? <User size={18} /> : <Bot size={18} />}
+                  </div>
+
+                  <div className="message-body">
+                    <div className="message-name">
+                      {message.role === "user" ? "أنت" : "MY AI"}
+                    </div>
+
+                    <CodeMessage
+                      content={message.content}
+                      onCopy={() => notify("تم نسخ الكود")}
+                    />
+
+                    {message.image && (
+                      <div className="generated-image">
+                        <img src={message.image} alt="الصورة التي تم إنشاؤها" />
+                        <button
+                          className="image-download"
+                          onClick={() => downloadImage(message.image)}
+                        >
+                          <Download size={17} /> تحميل الصورة
+                        </button>
+                      </div>
+                    )}
+
+                    {message.role === "assistant" && (
+                      <div className="message-actions">
+                        <button onClick={async () => {
+                          const ok = await copyText(message.content);
+                          notify(ok ? "تم نسخ الرسالة" : "تعذر النسخ");
+                        }}>
+                          <Copy size={15} /> نسخ الرسالة
+                        </button>
+                        <button onClick={() => speakText(message.content)}>
+                          <Volume2 size={15} /> استمع
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ))}
+
+              {(loading || imageLoading) && (
+                <div className="loading-message">
+                  <div className="loader" />
+                  <span>{imageLoading ? "يتم إنشاء الصورة..." : "MY AI يفكر..."}</span>
+                </div>
+              )}
+              <div ref={messagesEnd} />
+            </div>
+
+            <div className="chat-composer">
+              <textarea
+                value={input}
+                onChange={event => setInput(event.target.value)}
+                placeholder="اكتب رسالتك هنا..."
+                rows={2}
+                onKeyDown={event => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    sendMessage();
+                  }
+                }}
+              />
+
+              <div className="composer-actions">
+                <button title="توليد صورة" onClick={generateImage}
+                  disabled={imageLoading || !input.trim()}>
+                  <ImageIcon size={20} />
+                </button>
+
+                <button title="الميكروفون" onClick={startVoice}
+                  className={listening ? "recording" : ""}>
+                  {listening ? <MicOff size={20} /> : <Mic size={20} />}
+                </button>
+
+                <span className="composer-spacer" />
+
+                <button className="send-button" onClick={() => sendMessage()}
+                  disabled={loading || !input.trim()}>
+                  <Send size={19} />
                 </button>
               </div>
-            ))}
-          </div>
-
-          <div className="side-bottom">
-            <button className="nav" onClick={() => setVoice(v => !v)}>
-              {voice ? <Volume2 size={18} /> : <VolumeX size={18} />}
-              {voice ? "الصوت مفعل" : "الصوت متوقف"}
-            </button>
-            <div className="nav"><BrainCircuit size={17} /> إصدار 2027 NEXUS</div>
-          </div>
-        </aside>
-
-        <main className="main">
-          <header className="topbar">
-            <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
-              <button className="icon-btn mobile" onClick={() => setSidebar(true)}>
-                <Menu size={19} />
-              </button>
-              <div>
-                <div className="top-title">
-                  {page === "chat" ? "الدردشة الذكية" :
-                   page === "gallery" ? "معرض الصور" :
-                   page === "tools" ? "مركز الأدوات" : "استوديو الأغاني"}
-                </div>
-                <div className="online">● المساعد متصل</div>
-              </div>
             </div>
-
-            <div className="top-actions">
-              <button className="icon-btn" onClick={stopSpeaking} title="إيقاف الصوت">
-                <VolumeX size={17} />
-              </button>
-              <button className="icon-btn" onClick={createChat} title="محادثة جديدة">
-                <Plus size={18} />
-              </button>
-            </div>
-          </header>
-
-          <section className="content">
-
-            {page === "chat" && (
-              <>
-                {!activeChat?.messages?.length ? (
-                  <div className="welcome">
-                    <div className="big-logo"><BrainCircuit size={39} /></div>
-                    <h1>مرحبًا بك في <span className="gradient">MY AI 2027</span></h1>
-                    <p>مساعدك الذكي للبرمجة والتعلم والكتابة والصور والإبداع.</p>
-
-                    <div className="prompt-grid">
-                      {prompts.map((p, i) => (
-                        <button className="prompt" key={i}
-                          onClick={() => {
-                            setInput(p.text);
-                            textareaRef.current?.focus();
-                          }}>
-                          <p.icon size={22} color="#aa96ff" />
-                          <span>{p.title}<small>{p.sub}</small></span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="messages">
-                    {activeChat.messages.map((m, i) => (
-                      <div className="message" key={i}>
-                        <div className={`avatar ${m.role === "user" ? "user" : ""}`}>
-                          {m.role === "user" ? <User size={18} /> : <BrainCircuit size={19} />}
-                        </div>
-                        <div className="message-body">
-                          <div className="message-name">
-                            {m.role === "user" ? "أنت" : "MY AI 2027"}
-                          </div>
-                          <div className="message-text">{m.content}</div>
-                          {m.image && (
-                            <img className="message-image" src={m.image} alt="صورة مولدة" />
-                          )}
-                          <div className="message-actions">
-                            <button onClick={() => copyText(m.content)}><Copy size={15} /></button>
-                            {m.role === "assistant" && (
-                              <button onClick={() => speakText(m.content)}><Volume2 size={15} /></button>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-
-                    {loading && (
-                      <div className="message">
-                        <div className="avatar"><BrainCircuit size={18} /></div>
-                        <div className="message-body">
-                          <div className="message-name">MY AI يفكر الآن...</div>
-                          <div className="loading"><i /><i /><i /></div>
-                        </div>
-                      </div>
-                    )}
-                    <div ref={bottomRef} />
-                  </div>
-                )}
-              </>
-            )}
-
-            {page === "tools" && (
-              <>
-                <div className="heading">
-                  <h1>مركز الأدوات الذكية</h1>
-                  <p>اختر الأداة التي تريد استخدامها.</p>
-                </div>
-                <div className="grid">
-                  {tools.map((t, i) => (
-                    <button className="tile" key={i}
-                      onClick={() => {
-                        setPage("chat");
-                        setInput(t.text);
-                      }}>
-                      <t.icon size={25} />
-                      <h3>{t.name}</h3>
-                      <p>{t.desc}</p>
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-
-            {page === "gallery" && (
-              <>
-                <div className="heading">
-                  <h1>معرض الصور</h1>
-                  <p>الصور التي تم إنشاؤها في محادثاتك.</p>
-                </div>
-
-                {gallery.length === 0 ? (
-                  <div className="empty">
-                    <Images size={45} />
-                    <p>لم تنشئ أي صور بعد.</p>
-                    <button className="primary-btn"
-                      style={{ margin: "15px auto", maxWidth: 200 }}
-                      onClick={() => {
-                        setPage("chat");
-                        setInput("أنشئ صورة ");
-                      }}>
-                      <Sparkles size={16} /> إنشاء صورة
-                    </button>
-                  </div>
-                ) : (
-                  <div className="grid">
-                    {gallery.map(item => (
-                      <div className="gallery-card" key={item.id}>
-                        <img src={item.url} alt={item.prompt} />
-                        <div>
-                          <span>{item.prompt}</span>
-                          <a href={item.url} download="my-ai-image.png">
-                            <Download size={17} />
-                          </a>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </>
-            )}
-
-            {page === "music" && (
-              <>
-                <div className="heading">
-                  <h1>استوديو الأغاني</h1>
-                  <p>جهّز فكرتك أو كلماتك وأنشئ أغنيتك عبر خدمة التوليد المجانية.</p>
-                </div>
-
-                <div className="music-panel">
-                  <div className="music-hero">
-                    <div className="music-icon"><Headphones size={32} /></div>
-                    <h2>اصنع أغنيتك بنفسك</h2>
-                    <div className="subtext">كلماتك، فكرتك، وموسيقاك</div>
-                  </div>
-
-                  <label className="field-label">طريقة إنشاء الأغنية</label>
-                  <select className="field" value={musicMode}
-                    onChange={e => setMusicMode(e.target.value)}>
-                    <option value="write">الذكاء الاصطناعي يكتب الكلمات</option>
-                    <option value="own">لدي كلمات أغنيتي الخاصة</option>
-                  </select>
-
-                  {musicMode === "write" ? (
-                    <>
-                      <label className="field-label">فكرة الأغنية</label>
-                      <textarea className="field" value={musicIdea}
-                        onChange={e => setMusicIdea(e.target.value)}
-                        placeholder="مثلاً: أغنية عربية عن النجاح والأمل والحياة..." />
-                    </>
-                  ) : (
-                    <>
-                      <label className="field-label">كلمات أغنيتك</label>
-                      <textarea className="field" value={lyrics}
-                        onChange={e => setLyrics(e.target.value)}
-                        placeholder="اكتب كلمات الأغنية هنا..." />
-                    </>
-                  )}
-
-                  <label className="field-label">نوع الموسيقى</label>
-                  <select className="field" value={genre}
-                    onChange={e => setGenre(e.target.value)}>
-                    <option>Pop</option>
-                    <option>Rap</option>
-                    <option>Hip Hop</option>
-                    <option>Rock</option>
-                    <option>Romantic</option>
-                    <option>Classical</option>
-                    <option>Electronic</option>
-                    <option>Arabic</option>
-                    <option>Shaabi</option>
-                    <option>Calm</option>
-                  </select>
-
-                  <label className="field-label">نوع الصوت المطلوب</label>
-                  <select className="field" value={musicVoice}
-                    onChange={e => setMusicVoice(e.target.value)}>
-                    <option value="Male">صوت رجالي</option>
-                    <option value="Female">صوت نسائي</option>
-                    <option value="Duet">ثنائي</option>
-                    <option value="Instrumental">موسيقى بدون غناء</option>
-                  </select>
-
-                  <div className="music-actions">
-                    <button className="secondary-btn" onClick={generateLyrics}>
-                      <WandSparkles size={17} />
-                      {musicMode === "write" ? "اكتب الكلمات بالذكاء الاصطناعي" : "حسّن كلماتي"}
-                    </button>
-
-                    <button className="primary-btn" onClick={openMusicService}>
-                      <Music size={17} /> انتقل لتوليد الأغنية
-                      <ExternalLink size={15} />
-                    </button>
-                  </div>
-
-                  <div className="note">
-                    <strong>ملاحظة مهمة:</strong>
-                    زر توليد الكلمات يستخدم مساعد Gemini داخل التطبيق.
-                    زر توليد الأغنية يفتح موقع HeartMuLa الخارجي.
-                    قد تحتاج إلى حساب أو رصيد مجاني حسب سياسة الموقع.
-                    لا يتم توليد ملف الأغنية داخل التطبيق مباشرة، ولا نضمن
-                    توفر الاستخدام المجاني أو دعم الغناء العربي في كل مرة.
-                  </div>
-
-                  {notice && (
-                    <div className="note" style={{ color: "#80e8c2" }}>
-                      {notice}
-                    </div>
-                  )}
-
-                  <button className="secondary-btn"
-                    style={{ width: "100%", marginTop: 12 }}
-                    onClick={() => {
-                      const text = musicMode === "write" ? musicIdea : lyrics;
-                      navigator.clipboard?.writeText(text).catch(() => {});
-                      setNotice("تم نسخ النص.");
-                    }}>
-                    <Copy size={16} /> نسخ الفكرة أو الكلمات
-                  </button>
-                </div>
-              </>
-            )}
-
           </section>
+        )}
 
-          {page === "chat" && (
-            <div className="composer-wrap">
-              <div className="composer">
-                <textarea
-                  ref={textareaRef}
-                  value={input}
-                  onChange={e => setInput(e.target.value)}
-                  placeholder="اكتب رسالتك إلى MY AI 2027..."
-                  rows={2}
-                  onKeyDown={e => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      sendMessage();
-                    }
-                  }}
-                />
-
-                <div className="composer-bottom">
-                  <div className="composer-tools">
-                    <button className={`toolbtn ${listening ? "recording" : ""}`}
-                      onClick={startListening} title="الميكروفون">
-                      <Mic size={19} />
-                    </button>
-
-                    <button className="toolbtn" title="توليد صورة"
-                      onClick={() => {
-                        if (input.trim()) sendMessage(input, true);
-                        else setInput("أنشئ صورة ");
-                      }}>
-                      <Image size={19} />
-                    </button>
-
-                    <button className="toolbtn" title="تشغيل الصوت"
-                      onClick={() => setVoice(v => !v)}>
-                      {voice ? <Volume2 size={19} /> : <VolumeX size={19} />}
-                    </button>
-
-                    {speaking && (
-                      <button className="toolbtn recording" onClick={stopSpeaking}>
-                        <Square size={16} />
+        {page === "gallery" && (
+          <section className="content-page">
+            <PageTitle title="معرض الصور" subtitle="كل الصور التي أنشأتها" />
+            {gallery.length === 0 ? (
+              <EmptyState icon={<ImageIcon />} text="لا توجد صور حتى الآن" />
+            ) : (
+              <div className="gallery-grid">
+                {gallery.map(item => (
+                  <div className="gallery-item" key={item.id}>
+                    <img src={item.image} alt={item.prompt} />
+                    <div className="gallery-caption">{item.prompt}</div>
+                    <div className="gallery-actions">
+                      <button onClick={() => downloadImage(item.image)}>
+                        <Download size={16} /> تحميل
                       </button>
-                    )}
+                      <button onClick={() => removeGalleryImage(item.id)}>
+                        <Trash2 size={16} /> حذف
+                      </button>
+                    </div>
                   </div>
-
-                  <button className="send" disabled={!input.trim() || loading}
-                    onClick={() => sendMessage()}>
-                    {loading ? <Loader2 size={18} /> : <Send size={18} />}
-                  </button>
-                </div>
+                ))}
               </div>
-              <div className="hint">MY AI 2027 · NEXUS ULTRA</div>
+            )}
+          </section>
+        )}
+
+        {page === "music" && (
+          <section className="content-page">
+            <PageTitle title="استوديو الأغاني" subtitle="اكتب كلمات أغنيتك وجهزها للغناء" />
+
+            <div className="music-card">
+              <div className="music-banner">
+                <Music size={34} />
+                <h3>Music Studio</h3>
+                <p>اصنع كلمات أغنيتك بأسلوبك الخاص</p>
+              </div>
+
+              <label>طريقة كتابة الكلمات</label>
+              <div className="choice-row">
+                <button
+                  className={musicMode === "ai" ? "choice active" : "choice"}
+                  onClick={() => setMusicMode("ai")}
+                >
+                  الذكاء الاصطناعي يكتب
+                </button>
+                <button
+                  className={musicMode === "user" ? "choice active" : "choice"}
+                  onClick={() => setMusicMode("user")}
+                >
+                  لدي كلمات جاهزة
+                </button>
+              </div>
+
+              <label>{musicMode === "ai" ? "موضوع الأغنية" : "كلمات الأغنية"}</label>
+              <textarea
+                className="music-textarea"
+                value={musicPrompt}
+                onChange={event => setMusicPrompt(event.target.value)}
+                placeholder={musicMode === "ai"
+                  ? "مثلاً: أغنية عن النجاح والأمل..."
+                  : "اكتب كلمات أغنيتك هنا..."}
+              />
+
+              <label>النوع الموسيقي</label>
+              <select value={musicGenre}
+                onChange={event => setMusicGenre(event.target.value)}>
+                <option value="Pop">Pop</option>
+                <option value="Rap">Rap</option>
+                <option value="Rock">Rock</option>
+                <option value="Romantic">Romantic</option>
+                <option value="Arabic">Arabic</option>
+                <option value="Sad">Sad</option>
+              </select>
+
+              <label>نوع الصوت</label>
+              <select value={musicVoice}
+                onChange={event => setMusicVoice(event.target.value)}>
+                <option value="Male">رجالي</option>
+                <option value="Female">نسائي</option>
+              </select>
+
+              <button className="primary-button full-button"
+                onClick={generateLyrics} disabled={loading}>
+                <Sparkles size={18} />
+                {loading ? "جارٍ تجهيز الكلمات..." : "إنشاء كلمات الأغنية"}
+              </button>
+
+              {musicLyrics && (
+                <div className="lyrics-result">
+                  <div className="lyrics-title">
+                    <strong>كلمات أغنيتك</strong>
+                    <button onClick={async () => {
+                      const ok = await copyText(musicLyrics);
+                      notify(ok ? "تم نسخ الكلمات" : "تعذر النسخ");
+                    }}>
+                      <Copy size={16} /> نسخ
+                    </button>
+                  </div>
+                  <pre>{musicLyrics}</pre>
+                  <button className="primary-button full-button"
+                    onClick={openMusicService}>
+                    <Music size={18} /> فتح خدمة توليد الأغاني
+                    <ExternalLink size={16} />
+                  </button>
+                  <small className="note">
+                    سيتم فتح HeartMuLa خارج التطبيق. قد تتغير حدود الاستخدام المجاني
+                    وفق سياسة الموقع.
+                  </small>
+                </div>
+              )}
+
+              {!musicLyrics && (
+                <p className="note">
+                  كتابة الكلمات تتم داخل التطبيق. أما تحويلها إلى أغنية بصوت وموسيقى
+                  فيتم عبر خدمة خارجية.
+                </p>
+              )}
             </div>
-          )}
-        </main>
-      </div>
-    </>
+          </section>
+        )}
+
+        {page === "tools" && (
+          <section className="content-page">
+            <PageTitle title="الأدوات الذكية" subtitle="أدوات تساعدك في مهامك اليومية" />
+            <div className="tools-list">
+              <ToolItem icon={<Code2 />} title="مساعد البرمجة"
+                desc="كتابة وشرح وتصحيح الأكواد"
+                onClick={() => sendMessage("أنت مساعد برمجة محترف. ساعدني في كتابة وتصحيح الأكواد.")} />
+              <ToolItem icon={<Sparkles />} title="الكتابة الإبداعية"
+                desc="كتابة المقالات والأفكار والقصص"
+                onClick={() => sendMessage("ساعدني في الكتابة الإبداعية.")} />
+              <ToolItem icon={<ImageIcon />} title="إنشاء الصور"
+                desc="اكتب وصف الصورة في الدردشة"
+                onClick={() => changePage("chat")} />
+              <ToolItem icon={<Music />} title="استوديو الأغاني"
+                desc="كتابة كلمات الأغاني"
+                onClick={() => changePage("music")} />
+            </div>
+          </section>
+        )}
+
+        {page === "history" && (
+          <section className="content-page">
+            <PageTitle title="المحادثات المحفوظة" subtitle="ارجع إلى محادثاتك السابقة" />
+            {chats.length === 0 ? (
+              <EmptyState icon={<MessageSquare />} text="لا توجد محادثات محفوظة" />
+            ) : (
+              <div className="history-list">
+                {chats.map(chat => (
+                  <div className="history-item" key={chat.id}>
+                    <button className="history-open" onClick={() => openSavedChat(chat)}>
+                      <MessageSquare size={19} />
+                      <span>{chat.title}</span>
+                    </button>
+                    <button className="delete-button" onClick={() => deleteChat(chat.id)}>
+                      <Trash2 size={17} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {page === "settings" && (
+          <section className="content-page">
+            <PageTitle title="الإعدادات" subtitle="إعدادات MY AI 2027" />
+            <div className="settings-card">
+              <div className="setting-row">
+                <div>
+                  <strong>الوضع الليلي</strong>
+                  <small>تغيير مظهر التطبيق</small>
+                </div>
+                <button className="toggle-button" onClick={() => setDark(!dark)}>
+                  {dark ? <Sun /> : <Moon />}
+                  {dark ? "فاتح" : "داكن"}
+                </button>
+              </div>
+              <div className="setting-row">
+                <div>
+                  <strong>حذف جميع المحادثات</strong>
+                  <small>لا يمكن التراجع عن الحذف</small>
+                </div>
+                <button className="danger-button" onClick={() => {
+                  setChats([]);
+                  setMessages([]);
+                  notify("تم حذف المحادثات");
+                }}>
+                  <Trash2 size={17} /> حذف
+                </button>
+              </div>
+              <div className="setting-row">
+                <div>
+                  <strong>حول التطبيق</strong>
+                  <small>MY AI 2027 NEXUS ULTRA</small>
+                </div>
+                <Sparkles />
+              </div>
+            </div>
+          </section>
+        )}
+      </main>
+
+      <nav className="bottom-nav">
+        {navItems.map(item => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.id}
+              className={page === item.id ? "nav-item selected" : "nav-item"}
+              onClick={() => changePage(item.id)}
+            >
+              <Icon size={21} />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {toast && <div className="toast">{toast}</div>}
+    </div>
   );
 }
+
+function Feature({ icon, title, desc, onClick }) {
+  return (
+    <button className="feature-card" onClick={onClick}>
+      <div className="feature-icon">{icon}</div>
+      <strong>{title}</strong>
+      <small>{desc}</small>
+      <ChevronLeft size={17} className="feature-arrow" />
+    </button>
+  );
+}
+
+function PageTitle({ title, subtitle }) {
+  return (
+    <div className="page-title">
+      <h2>{title}</h2>
+      <p>{subtitle}</p>
+    </div>
+  );
+}
+
+function EmptyState({ icon, text }) {
+  return (
+    <div className="empty-state">
+      {icon}
+      <p>{text}</p>
+    </div>
+  );
+}
+
+function ToolItem({ icon, title, desc, onClick }) {
+  return (
+    <button className="tool-item" onClick={onClick}>
+      <div className="tool-icon">{icon}</div>
+      <div>
+        <strong>{title}</strong>
+        <small>{desc}</small>
+      </div>
+      <ChevronLeft size={18} />
+    </button>
+  );
+}
+
+const css = `
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap');
+
+*{box-sizing:border-box}
+body{margin:0;font-family:'Cairo',sans-serif}
+button,textarea,select{font-family:inherit}
+button{cursor:pointer}
+.app{
+  --bg:#f4f6fb;--surface:#fff;--text:#172033;
+  --muted:#7b8496;--primary:#4968e8;--border:#e7eaf1;
+  --soft:#eef1ff;--shadow:0 5px 22px rgba(30,45,90,.06);
+  min-height:100vh;background:var(--bg);color:var(--text);
+  padding-bottom:78px;transition:.2s
+}
+.app.dark{
+  --bg:#101522;--surface:#1a2232;--text:#f2f4fa;
+  --muted:#a3aec0;--primary:#8298ff;--border:#30394c;
+  --soft:#252f4c;--shadow:0 5px 22px rgba(0,0,0,.16)
+}
+.topbar{
+  height:66px;background:var(--surface);border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 15px;position:sticky;top:0;z-index:20
+}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto;margin-left:auto}
+.brand-logo{
+  width:40px;height:40px;border-radius:13px;background:linear-gradient(135deg,#4968e8,#8b55e9);
+  color:white;display:grid;place-items:center
+}
+.brand strong{display:block;font-size:15px;letter-spacing:.4px}
+.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:1.5px}
+.icon-button{
+  border:0;background:transparent;color:var(--text);width:40px;height:40px;
+  display:grid;place-items:center;border-radius:12px
+}
+.icon-button:active{background:var(--soft)}
+.main{max-width:900px;margin:auto;padding:18px 15px 25px}
+.side-menu{
+  position:fixed;z-index:30;top:66px;right:10px;width:min(290px,85vw);
+  padding:14px;background:var(--surface);border:1px solid var(--border);
+  box-shadow:var(--shadow);border-radius:17px
+}
+.side-menu-title{font-weight:800;margin:4px 10px 12px}
+.side-menu button{
+  display:flex;align-items:center;gap:12px;width:100%;padding:13px;
+  border:0;background:transparent;color:var(--text);border-radius:11px;text-align:right
+}
+.side-menu button:hover{background:var(--soft)}
+.hero{
+  text-align:center;padding:35px 18px 30px;border-radius:25px;
+  background:linear-gradient(135deg,#172d69,#536de6 65%,#8d64e8);
+  color:white;box-shadow:0 12px 35px rgba(60,85,190,.18)
+}
+.hero-icon{
+  width:72px;height:72px;border-radius:23px;margin:auto auto 15px;
+  background:rgba(255,255,255,.15);display:grid;place-items:center
+}
+.hero h1{font-size:25px;margin:5px 0}
+.hero h2{font-size:13px;letter-spacing:3px;margin:0 0 12px;opacity:.85}
+.hero p{font-size:13px;opacity:.88;margin-bottom:23px}
+.primary-button{
+  border:0;background:linear-gradient(135deg,#4968e8,#7455df);
+  color:white;border-radius:13px;padding:13px 19px;font-weight:800;
+  display:inline-flex;align-items:center;justify-content:center;gap:9px
+}
+.hero .primary-button{background:white;color:#334fc0}
+.section-title{font-size:17px;margin:25px 3px 14px}
+.feature-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.feature-card{
+  position:relative;text-align:right;background:var(--surface);color:var(--text);
+  border:1px solid var(--border);border-radius:17px;padding:17px 14px;
+  min-height:135px;box-shadow:var(--shadow)
+}
+.feature-icon{
+  width:39px;height:39px;border-radius:12px;background:var(--soft);
+  color:var(--primary);display:grid;place-items:center;margin-bottom:10px
+}
+.feature-card strong{display:block;font-size:14px}
+.feature-card small{display:block;color:var(--muted);font-size:11px;margin-top:4px}
+.feature-arrow{position:absolute;left:12px;top:18px;color:var(--muted)}
+.chat-page{display:flex;flex-direction:column;height:calc(100dvh - 160px);min-height:470px}
+.chat-heading{display:flex;justify-content:space-between;align-items:center;padding:2px 0 13px}
+.chat-heading h2{font-size:18px;margin:0}
+.chat-heading small{color:var(--muted);font-size:11px}
+.new-chat-button{
+  display:flex;align-items:center;gap:5px;background:var(--soft);color:var(--primary);
+  border:0;border-radius:11px;padding:9px 12px;font-weight:700
+}
+.messages{flex:1;overflow-y:auto;padding:12px 0 18px}
+.empty-chat{text-align:center;margin:70px 0;color:var(--muted)}
+.empty-icon{
+  width:70px;height:70px;border-radius:23px;background:var(--soft);
+  color:var(--primary);display:grid;place-items:center;margin:auto
+}
+.empty-chat h3{color:var(--text);font-size:17px;margin-bottom:5px}
+.empty-chat p{font-size:12px}
+.message{display:flex;gap:10px;margin:15px 0;align-items:flex-start}
+.message-avatar{
+  width:34px;height:34px;flex-shrink:0;border-radius:11px;
+  background:var(--soft);color:var(--primary);display:grid;place-items:center
+}
+.user-message .message-avatar{background:#e5ebff}
+.message-body{min-width:0;flex:1}
+.message-name{font-weight:800;font-size:12px;margin:1px 0 7px}
+.message-content{font-size:13px;line-height:1.9;overflow-wrap:anywhere}
+.message-content p{margin:3px 0 8px;white-space:pre-wrap}
+.message-content h3{font-size:15px;margin:10px 0 5px}
+.text-list{display:flex;gap:8px;margin:4px 0}
+.text-list span{color:var(--primary)}
+.small-space{height:5px}
+.inline-code{background:var(--soft);padding:2px 5px;border-radius:5px;direction:ltr}
+.message-actions{display:flex;gap:13px;margin-top:9px}
+.message-actions button{
+  display:flex;align-items:center;gap:5px;background:transparent;
+  color:var(--muted);border:0;font-size:11px;padding:4px 0
+}
+.code-box{
+  border:1px solid var(--border);border-radius:13px;overflow:hidden;
+  background:#111827;margin:12px 0;max-width:100%;color:#f8fafc
+}
+.code-header{
+  background:#202b3c;display:flex;align-items:center;justify-content:space-between;
+  padding:9px 11px;gap:10px
+}
+.code-language{display:flex;align-items:center;gap:7px;color:#c8d1e0;font-size:11px}
+.copy-code-button{
+  display:flex;align-items:center;gap:6px;border:1px solid #58667d;
+  background:#344258;color:white;border-radius:8px;padding:6px 10px;font-size:11px
+}
+.code-box pre{
+  direction:ltr;text-align:left;white-space:pre;overflow-x:auto;
+  padding:14px;margin:0;font-size:12px;line-height:1.75;
+  font-family:Consolas,monospace;tab-size:2
+}
+.chat-composer{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:17px;padding:10px;box-shadow:var(--shadow)
+}
+.chat-composer textarea{
+  width:100%;resize:none;border:0;outline:0;background:transparent;
+  color:var(--text);font-size:13px;padding:5px;min-height:48px
+}
+.composer-actions{display:flex;align-items:center;gap:8px}
+.composer-actions button{
+  border:0;background:var(--soft);color:var(--primary);
+  width:37px;height:37px;border-radius:11px;display:grid;place-items:center
+}
+.composer-actions .send-button{
+  background:var(--primary);color:white
+}
+.composer-actions button:disabled{opacity:.4}
+.composer-spacer{flex:1}
+.recording{background:#ffe7e7!important;color:#e33!important;animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.5}}
+.loading-message{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px;padding:10px}
+.loader{
+  width:18px;height:18px;border:2px solid var(--border);
+  border-top-color:var(--primary);border-radius:50%;animation:spin .8s linear infinite
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.generated-image{margin-top:12px}
+.generated-image img{width:100%;max-width:520px;border-radius:13px;display:block}
+.image-download{
+  display:flex;align-items:center;gap:7px;background:var(--soft);
+  color:var(--primary);border:0;border-radius:9px;padding:9px 12px;margin-top:8px
+}
+.content-page{padding:7px 0}
+.page-title{margin-bottom:19px}
+.page-title h2{font-size:21px;margin:0}
+.page-title p{font-size:12px;color:var(--muted);margin:4px 0}
+.empty-state{
+  text-align:center;color:var(--muted);padding:55px 10px;
+  background:var(--surface);border:1px solid var(--border);border-radius:16px
+}
+.empty-state svg{width:35px;height:35px;color:var(--primary)}
+.gallery-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.gallery-item{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:14px;overflow:hidden
+}
+.gallery-item img{width:100%;aspect-ratio:1;object-fit:cover;display:block}
+.gallery-caption{font-size:11px;padding:9px 9px 3px}
+.gallery-actions{display:flex;justify-content:space-around;padding:8px}
+.gallery-actions button{
+  display:flex;align-items:center;gap:5px;background:transparent;
+  border:0;color:var(--muted);font-size:11px
+}
+.music-card,.settings-card{
+  background:var(--surface);border:1px solid var(--border);
+  padding:17px;border-radius:17px;box-shadow:var(--shadow)
+}
+.music-banner{
+  text-align:center;background:linear-gradient(135deg,#32235e,#8052b9);
+  color:white;padding:25px 10px;border-radius:15px;margin-bottom:20px
+}
+.music-banner h3{margin:8px 0 3px}
+.music-banner p{font-size:11px;opacity:.8;margin:0}
+.music-card label{display:block;font-size:12px;font-weight:800;margin:15px 0 7px}
+.music-card select,.music-textarea{
+  width:100%;border:1px solid var(--border);border-radius:11px;
+  padding:11px;background:var(--bg);color:var(--text);outline:0
+}
+.music-textarea{min-height:115px;resize:vertical}
+.choice-row{display:flex;gap:8px}
+.choice{
+  flex:1;padding:10px 5px;border:1px solid var(--border);
+  border-radius:10px;background:var(--bg);color:var(--text);font-size:11px
+}
+.choice.active{border-color:var(--primary);background:var(--soft);color:var(--primary)}
+.full-button{width:100%;margin-top:18px}
+.lyrics-result{margin-top:20px;border-top:1px solid var(--border);padding-top:15px}
+.lyrics-title{display:flex;justify-content:space-between;align-items:center}
+.lyrics-title button{
+  border:0;background:var(--soft);color:var(--primary);
+  border-radius:8px;padding:7px 10px;display:flex;gap:5px
+}
+.lyrics-result pre{
+  white-space:pre-wrap;line-height:1.9;font-family:inherit;
+  font-size:13px;background:var(--bg);padding:13px;border-radius:11px
+}
+.note{display:block;color:var(--muted);font-size:10px;line-height:1.8;margin-top:12px}
+.tools-list,.history-list{display:flex;flex-direction:column;gap:10px}
+.tool-item,.history-item{
+  display:flex;align-items:center;gap:12px;background:var(--surface);
+  border:1px solid var(--border);border-radius:13px;padding:13px;color:var(--text)
+}
+.tool-item{width:100%;text-align:right}
+.tool-icon{
+  width:40px;height:40px;border-radius:12px;background:var(--soft);
+  color:var(--primary);display:grid;place-items:center
+}
+.tool-item div:nth-child(2){flex:1}
+.tool-item strong,.tool-item small{display:block}
+.tool-item strong{font-size:13px}
+.tool-item small{font-size:10px;color:var(--muted);margin-top:3px}
+.history-item{justify-content:space-between}
+.history-open{
+  display:flex;align-items:center;gap:10px;flex:1;text-align:right;
+  border:0;background:transparent;color:var(--text);min-width:0
+}
+.history-open span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.delete-button,.danger-button{border:0;color:#e05252;background:transparent}
+.setting-row{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 0;border-bottom:1px solid var(--border)
+}
+.setting-row:last-child{border:0}
+.setting-row strong,.setting-row small{display:block}
+.setting-row strong{font-size:13px}
+.setting-row small{font-size:10px;color:var(--muted);margin-top:4px}
+.toggle-button,.danger-button{
+  display:flex;align-items:center;gap:6px;padding:8px 11px;
+  border-radius:9px;background:var(--soft);color:var(--primary);border:0
+}
+.bottom-nav{
+  position:fixed;z-index:15;bottom:0;left:0;right:0;
+  height:68px;background:var(--surface);border-top:1px solid var(--border);
+  display:flex;justify-content:space-around;align-items:center;
+  padding-bottom:env(safe-area-inset-bottom)
+}
+.nav-item{
+  flex:1;height:100%;border:0;background:transparent;color:var(--muted);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px
+}
+.nav-item span{font-size:9px}
+.nav-item.selected{color:var(--primary)}
+.nav-item.selected svg{stroke-width:2.7}
+.toast{
+  position:fixed;z-index:50;bottom:85px;left:50%;transform:translateX(-50%);
+  background:#202b3c;color:white;padding:11px 18px;border-radius:12px;
+  font-size:12px;box-shadow:var(--shadow);white-space:nowrap
+}
+@media(min-width:700px){
+  .main{padding-top:25px}
+  .feature-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .gallery-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .chat-page{height:calc(100dvh - 165px)}
+}
+`;
