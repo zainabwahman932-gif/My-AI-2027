@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useRef } from "react";
+
 import {
   Menu, Plus, MessageSquare, Image, Code2, Globe,
   Mic, Send, Paperclip, Sparkles, BrainCircuit,
@@ -15,19 +16,19 @@ const AI_SERVER =
   "https://my-ai-2027.zainabwahman932-dfe.workers.dev";
 
 const toolsList = [
-  { id: "images", title: "استوديو الصور", desc: "إنشاء أفكار وتصاميم بالذكاء الاصطناعي", icon: Image, color: "purple" },
-  { id: "coding", title: "مختبر البرمجة", desc: "مساعدة في كتابة الأكواد وتصحيحها", icon: Code2, color: "blue" },
-  { id: "search", title: "البحث الذكي", desc: "مساعدتك في البحث وتحليل المعلومات", icon: Globe, color: "cyan" },
+  { id: "images", title: "استوديو الصور", desc: "إنشاء الصور بالذكاء الاصطناعي", icon: Image, color: "purple" },
+  { id: "coding", title: "مختبر البرمجة", desc: "كتابة الأكواد وتصحيحها", icon: Code2, color: "blue" },
+  { id: "search", title: "البحث الذكي", desc: "البحث وتحليل المعلومات", icon: Globe, color: "cyan" },
   { id: "study", title: "المعلم الذكي", desc: "شرح الدروس وحل المسائل", icon: GraduationCap, color: "orange" },
-  { id: "files", title: "مركز الملفات", desc: "مساحة مخصصة للعمل على المستندات", icon: FileText, color: "green" },
-  { id: "creative", title: "المساعد الإبداعي", desc: "أفكار وكتابة ومحتوى إبداعي", icon: WandSparkles, color: "pink" }
+  { id: "files", title: "مركز الملفات", desc: "العمل على المستندات", icon: FileText, color: "green" },
+  { id: "creative", title: "المساعد الإبداعي", desc: "الأفكار والكتابة والإبداع", icon: WandSparkles, color: "pink" }
 ];
 
 const starterPrompts = [
   { icon: Code2, title: "اكتب لي كودًا", text: "ساعدني في كتابة كود احترافي" },
   { icon: GraduationCap, title: "علّمني شيئًا", text: "اشرح لي موضوعًا جديدًا بطريقة سهلة" },
   { icon: BrainCircuit, title: "حلّل فكرة", text: "ساعدني في تحليل فكرة وتطويرها" },
-  { icon: Sparkles, title: "أطلق إبداعك", text: "اقترح لي أفكارًا إبداعية ومميزة" }
+  { icon: Image, title: "أنشئ صورة", text: "أنشئ صورة لمدينة مستقبلية مذهلة" }
 ];
 
 function makeChat() {
@@ -39,12 +40,31 @@ function makeChat() {
   };
 }
 
+function isImageRequest(text) {
+  return /ارسم|ارسم لي|أنشئ صورة|انشئ صورة|اصنع صورة|ولد صورة|توليد صورة|اعمل صورة|صمم صورة|صورة ل|صورة عن|generate image|create image|draw an image|make an image/i.test(text);
+}
+
+function normalizeImage(image) {
+  if (!image) return null;
+
+  if (typeof image === "string") {
+    if (image.startsWith("data:") || image.startsWith("https://") || image.startsWith("http://")) {
+      return image;
+    }
+
+    return `data:image/png;base64,${image}`;
+  }
+
+  return null;
+}
+
 export default function App() {
   const [dark, setDark] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [page, setPage] = useState("chat");
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [loadingType, setLoadingType] = useState("chat");
   const [copied, setCopied] = useState(null);
 
   const [listening, setListening] = useState(false);
@@ -72,7 +92,7 @@ export default function App() {
   const bottomRef = useRef(null);
   const textareaRef = useRef(null);
   const recognitionRef = useRef(null);
-  const voiceTranscriptRef = useRef("");
+  const transcriptRef = useRef("");
   const activeChatRef = useRef(null);
 
   const activeChat =
@@ -82,12 +102,27 @@ export default function App() {
     activeChatRef.current = activeChat;
   }, [activeChat]);
 
+  // حفظ المحادثات النصية دون تخزين الصور الكبيرة
   useEffect(() => {
-    localStorage.setItem("nexus_chats", JSON.stringify(chats));
+    try {
+      const safeChats = chats.map(chat => ({
+        ...chat,
+        messages: chat.messages.map(message => {
+          const { image, ...safeMessage } = message;
+          return safeMessage;
+        })
+      }));
+
+      localStorage.setItem("nexus_chats", JSON.stringify(safeChats));
+    } catch (error) {
+      console.warn("تعذر حفظ سجل المحادثات:", error);
+    }
   }, [chats]);
 
   useEffect(() => {
-    if (!activeId && chats.length) setActiveId(chats[0].id);
+    if (!activeId && chats.length) {
+      setActiveId(chats[0].id);
+    }
   }, [activeId, chats]);
 
   useEffect(() => {
@@ -101,6 +136,7 @@ export default function App() {
         recognitionRef.current.onend = null;
         recognitionRef.current.stop();
       }
+
       window.speechSynthesis?.cancel();
     };
   }, []);
@@ -115,38 +151,17 @@ export default function App() {
     );
   }
 
-  function newChat() {
-    stopListening();
-    stopSpeaking();
-
-    const chat = makeChat();
-    setChats(old => [chat, ...old]);
-    setActiveId(chat.id);
-    setPage("chat");
-    setSidebarOpen(false);
-    setInput("");
-  }
-
-  function deleteChat(id) {
-    const remaining = chats.filter(chat => chat.id !== id);
-    const next = remaining.length ? remaining : [makeChat()];
-    setChats(next);
-
-    if (activeId === id) setActiveId(next[0].id);
-  }
-
-  function selectChat(id) {
-    stopListening();
-    stopSpeaking();
-    setActiveId(id);
-    setPage("chat");
-    setSidebarOpen(false);
+  function stopSpeaking() {
+    if ("speechSynthesis" in window) {
+      window.speechSynthesis.cancel();
+    }
+    setSpeaking(false);
   }
 
   function speakText(text) {
     if (!voiceEnabled || !("speechSynthesis" in window)) return;
 
-    window.speechSynthesis.cancel();
+    stopSpeaking();
 
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = "ar-EG";
@@ -159,7 +174,9 @@ export default function App() {
       voice.lang.toLowerCase().startsWith("ar")
     );
 
-    if (arabicVoice) utterance.voice = arabicVoice;
+    if (arabicVoice) {
+      utterance.voice = arabicVoice;
+    }
 
     utterance.onstart = () => setSpeaking(true);
     utterance.onend = () => setSpeaking(false);
@@ -168,11 +185,38 @@ export default function App() {
     window.speechSynthesis.speak(utterance);
   }
 
-  function stopSpeaking() {
-    if ("speechSynthesis" in window) {
-      window.speechSynthesis.cancel();
+  function newChat() {
+    stopListening();
+    stopSpeaking();
+
+    const chat = makeChat();
+
+    setChats(old => [chat, ...old]);
+    setActiveId(chat.id);
+    setPage("chat");
+    setSidebarOpen(false);
+    setInput("");
+    setVoiceStatus("");
+  }
+
+  function deleteChat(id) {
+    const remaining = chats.filter(chat => chat.id !== id);
+    const next = remaining.length ? remaining : [makeChat()];
+
+    setChats(next);
+
+    if (activeId === id) {
+      setActiveId(next[0].id);
     }
-    setSpeaking(false);
+  }
+
+  function selectChat(id) {
+    stopListening();
+    stopSpeaking();
+
+    setActiveId(id);
+    setPage("chat");
+    setSidebarOpen(false);
   }
 
   async function sendMessage(text = input) {
@@ -183,6 +227,9 @@ export default function App() {
 
     const chatId = chat.id;
     const previousMessages = chat.messages;
+
+    const imageRequest = isImageRequest(clean);
+    const action = imageRequest ? "image" : "chat";
 
     const userMessage = {
       id: Date.now().toString(),
@@ -200,14 +247,20 @@ export default function App() {
 
     setInput("");
     setLoading(true);
+    setLoadingType(action);
     setPage("chat");
+    setVoiceStatus("");
 
     try {
       const response = await fetch(AI_SERVER, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json"
+        },
         body: JSON.stringify({
+          action,
           message: clean,
+          prompt: clean,
           history: previousMessages.map(item => ({
             role: item.role === "assistant" ? "model" : "user",
             content: item.content
@@ -219,27 +272,41 @@ export default function App() {
 
       if (!response.ok) {
         throw new Error(
-          data.details || data.error || "حدث خطأ في الاتصال"
+          data.details || data.error || "حدث خطأ في الاتصال بالخادم"
         );
       }
 
-      if (!data.reply) {
+      const generatedImage = normalizeImage(
+        data.image || data.imageUrl || data.generatedImage
+      );
+
+      if (imageRequest && !generatedImage) {
+        throw new Error(
+          data.error ||
+          data.reply ||
+          "لم تصل صورة من الخادم. تأكد من تفعيل خدمة توليد الصور في Cloudflare."
+        );
+      }
+
+      if (!data.reply && !generatedImage) {
         throw new Error("لم يصل رد من الذكاء الاصطناعي");
       }
 
+      const assistantMessage = {
+        id: (Date.now() + 1).toString(),
+        role: "assistant",
+        content: data.reply || "تم إنشاء الصورة بنجاح.",
+        image: generatedImage
+      };
+
       updateChat(chatId, current => ({
         ...current,
-        messages: [
-          ...current.messages,
-          {
-            id: (Date.now() + 1).toString(),
-            role: "assistant",
-            content: data.reply
-          }
-        ]
+        messages: [...current.messages, assistantMessage]
       }));
 
-      speakText(data.reply);
+      if (!imageRequest && data.reply) {
+        speakText(data.reply);
+      }
 
     } catch (error) {
       updateChat(chatId, current => ({
@@ -249,12 +316,13 @@ export default function App() {
           {
             id: (Date.now() + 2).toString(),
             role: "assistant",
-            content: "تعذر الحصول على الرد: " + error.message
+            content: "تعذر تنفيذ طلبك: " + error.message
           }
         ]
       }));
     } finally {
       setLoading(false);
+      setLoadingType("chat");
     }
   }
 
@@ -264,9 +332,7 @@ export default function App() {
       window.webkitSpeechRecognition;
 
     if (!SpeechRecognition) {
-      setVoiceStatus(
-        "المتصفح لا يدعم التعرف على الصوت. جرّب Google Chrome."
-      );
+      setVoiceStatus("المتصفح لا يدعم التعرف على الصوت. جرّب Google Chrome.");
       return;
     }
 
@@ -288,7 +354,7 @@ export default function App() {
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
 
-    voiceTranscriptRef.current = "";
+    transcriptRef.current = "";
     recognitionRef.current = recognition;
 
     recognition.onstart = () => {
@@ -311,11 +377,11 @@ export default function App() {
       }
 
       if (finalText) {
-        voiceTranscriptRef.current += finalText;
+        transcriptRef.current += finalText;
       }
 
       setInput(
-        (voiceTranscriptRef.current + " " + interimText).trim()
+        (transcriptRef.current + " " + interimText).trim()
       );
     };
 
@@ -323,7 +389,7 @@ export default function App() {
       setListening(false);
 
       if (event.error === "not-allowed") {
-        setVoiceStatus("اسمح للتطبيق باستخدام الميكروفون من إعدادات المتصفح.");
+        setVoiceStatus("اسمح للتطبيق باستخدام الميكروفون.");
       } else if (event.error === "no-speech") {
         setVoiceStatus("لم أسمع صوتًا. حاول مرة أخرى.");
       } else {
@@ -334,7 +400,7 @@ export default function App() {
     recognition.onend = () => {
       setListening(false);
 
-      const spokenText = voiceTranscriptRef.current.trim();
+      const spokenText = transcriptRef.current.trim();
 
       if (spokenText) {
         setInput("");
@@ -359,6 +425,7 @@ export default function App() {
     if (recognitionRef.current) {
       recognitionRef.current.stop();
     }
+
     setListening(false);
   }
 
@@ -381,7 +448,10 @@ export default function App() {
   }
 
   function openTool(id) {
-    if (id === "coding") {
+    if (id === "images") {
+      setPage("chat");
+      setInput("أنشئ صورة ");
+    } else if (id === "coding") {
       setPage("chat");
       setInput("أريد مساعدتك في البرمجة وكتابة الأكواد وتصحيح الأخطاء.");
     } else if (id === "study") {
@@ -394,7 +464,7 @@ export default function App() {
       setPage("chat");
       setInput("أريد مساعدتك الإبداعية في ");
     } else {
-      alert("هذا القسم ضمن مراحل التطوير القادمة، وسيتم ربطه بخدمته الخاصة.");
+      alert("مركز الملفات قيد التطوير.");
     }
 
     setSidebarOpen(false);
@@ -574,10 +644,12 @@ export default function App() {
                       onClick={() => openTool(tool.id)}
                     >
                       <div className="tool-icon"><Icon size={25} /></div>
+
                       <div className="tool-card-text">
                         <strong>{tool.title}</strong>
                         <span>{tool.desc}</span>
                       </div>
+
                       <ChevronRight size={18} className="tool-arrow" />
                     </button>
                   );
@@ -585,7 +657,7 @@ export default function App() {
               </div>
 
               <p className="tools-note">
-                بعض الأدوات تحتاج إلى ربط خدمات إضافية قبل تشغيلها.
+                أدوات NEXUS الذكية في مكان واحد.
               </p>
             </section>
           ) : (
@@ -594,9 +666,11 @@ export default function App() {
                 <section className="welcome">
                   <div className="welcome-logo">
                     <div className="logo-glow" />
+
                     <div className="logo-core">
                       <BrainCircuit size={43} />
                     </div>
+
                     <span className="orbit orbit-one" />
                     <span className="orbit orbit-two" />
                     <span className="spark spark-one">✦</span>
@@ -624,11 +698,15 @@ export default function App() {
                           key={index}
                           onClick={() => setInput(item.text)}
                         >
-                          <div className="suggestion-icon"><Icon size={20} /></div>
+                          <div className="suggestion-icon">
+                            <Icon size={20} />
+                          </div>
+
                           <div>
                             <strong>{item.title}</strong>
                             <span>{item.text}</span>
                           </div>
+
                           <ChevronRight size={16} />
                         </button>
                       );
@@ -653,7 +731,44 @@ export default function App() {
                           {message.role === "user" ? "أنت" : "NEXUS AI"}
                         </div>
 
-                        <div className="message-text">{message.content}</div>
+                        <div className="message-text">
+                          {message.content}
+                        </div>
+
+                        {message.image && (
+                          <div style={{
+                            marginTop: "14px",
+                            maxWidth: "100%"
+                          }}>
+                            <img
+                              src={message.image}
+                              alt="الصورة التي أنشأها MY AI"
+                              style={{
+                                display: "block",
+                                width: "100%",
+                                maxWidth: "560px",
+                                height: "auto",
+                                borderRadius: "16px",
+                                border: "1px solid rgba(150,150,150,0.2)"
+                              }}
+                            />
+
+                            <a
+                              href={message.image}
+                              download="MY-AI-Generated-Image.png"
+                              target="_blank"
+                              rel="noreferrer"
+                              style={{
+                                display: "inline-block",
+                                marginTop: "10px",
+                                color: "inherit"
+                              }}
+                            >
+                              <Image size={15} style={{ verticalAlign: "middle" }} />
+                              {" "}فتح الصورة أو حفظها
+                            </a>
+                          </div>
+                        )}
 
                         {message.role === "assistant" && (
                           <div className="message-actions">
@@ -667,14 +782,15 @@ export default function App() {
                               {copied === message.id ? "تم النسخ" : "نسخ"}
                             </button>
 
-                            <button
-                              className="tool-btn"
-                              onClick={() => speakText(message.content)}
-                              title="استمع إلى الرد"
-                            >
-                              <Volume2 size={15} />
-                              استمع
-                            </button>
+                            {!message.image && (
+                              <button
+                                className="tool-btn"
+                                onClick={() => speakText(message.content)}
+                              >
+                                <Volume2 size={15} />
+                                استمع
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -689,9 +805,14 @@ export default function App() {
 
                       <div className="message-content">
                         <div className="message-author">NEXUS AI</div>
+
                         <div className="loading">
                           <span /><span /><span />
-                          <small>جاري التفكير...</small>
+                          <small>
+                            {loadingType === "image"
+                              ? "جاري إنشاء الصورة..."
+                              : "جاري التفكير..."}
+                          </small>
                         </div>
                       </div>
                     </div>
@@ -719,7 +840,7 @@ export default function App() {
                     sendMessage();
                   }
                 }}
-                placeholder="اكتب رسالتك إلى NEXUS..."
+                placeholder="اكتب رسالتك أو اطلب إنشاء صورة..."
                 rows={1}
                 disabled={loading}
               />
@@ -737,12 +858,14 @@ export default function App() {
 
                   <button
                     className="icon-btn"
-                    title={listening ? "إيقاف الاستماع" : "ابدأ المحادثة الصوتية"}
+                    title={listening ? "إيقاف الاستماع" : "المحادثة الصوتية"}
                     onClick={toggleListening}
                     disabled={loading}
                     style={{
                       color: listening ? "#ff5252" : undefined,
-                      background: listening ? "rgba(255,70,70,0.12)" : undefined
+                      background: listening
+                        ? "rgba(255,70,70,0.12)"
+                        : undefined
                     }}
                   >
                     {listening ? <Square size={19} /> : <Mic size={19} />}
@@ -750,19 +873,19 @@ export default function App() {
 
                   <button
                     className="icon-btn"
-                    title={speaking ? "إيقاف الصوت" : "تشغيل أو إيقاف الرد الصوتي"}
+                    title={voiceEnabled ? "إيقاف الرد الصوتي" : "تشغيل الرد الصوتي"}
                     onClick={() => {
-                      if (speaking) {
+                      if (voiceEnabled) {
                         stopSpeaking();
+                        setVoiceEnabled(false);
                       } else {
-                        setVoiceEnabled(!voiceEnabled);
-                        if (voiceEnabled) stopSpeaking();
+                        setVoiceEnabled(true);
                       }
                     }}
                   >
-                    {speaking
-                      ? <VolumeX size={19} />
-                      : <Volume2 size={19} />}
+                    {voiceEnabled
+                      ? <Volume2 size={19} />
+                      : <VolumeX size={19} />}
                   </button>
 
                   <span className="composer-hint">
