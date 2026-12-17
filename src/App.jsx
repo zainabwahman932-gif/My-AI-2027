@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useRef } from "react";
 import {
   Menu, Plus, MessageSquare, Image, Code2, Globe,
@@ -31,7 +32,7 @@ const starterPrompts = [
 
 function makeChat() {
   return {
-    id: Date.now().toString(),
+    id: Date.now().toString() + Math.random().toString(36).slice(2),
     title: "محادثة جديدة",
     messages: [],
     updatedAt: Date.now()
@@ -100,6 +101,7 @@ export default function App() {
   const textareaRef = useRef(null);
   const recognitionRef = useRef(null);
   const transcriptRef = useRef("");
+  const recognitionFailedRef = useRef(false);
   const activeChatRef = useRef(null);
 
   const activeChat =
@@ -120,24 +122,18 @@ export default function App() {
         })
       }));
 
-      localStorage.setItem(
-        "nexus_chats",
-        JSON.stringify(safeChats)
-      );
+      localStorage.setItem("nexus_chats", JSON.stringify(safeChats));
     } catch (error) {
       console.warn("تعذر حفظ المحادثات:", error);
     }
   }, [chats]);
 
-  // حفظ معرض الصور مستقلًا
+  // حفظ معرض الصور
   useEffect(() => {
     try {
-      localStorage.setItem(
-        "nexus_gallery",
-        JSON.stringify(gallery)
-      );
+      localStorage.setItem("nexus_gallery", JSON.stringify(gallery));
     } catch (error) {
-      console.warn("مساحة التخزين لا تكفي لحفظ كل الصور:", error);
+      console.warn("مساحة التخزين لا تكفي لحفظ الصور:", error);
     }
   }, [gallery]);
 
@@ -153,9 +149,9 @@ export default function App() {
 
   useEffect(() => {
     return () => {
-      if (recognitionRef.current) {
-        recognitionRef.current.stop();
-      }
+      try {
+        recognitionRef.current?.stop();
+      } catch {}
       window.speechSynthesis?.cancel();
     };
   }, []);
@@ -298,9 +294,7 @@ export default function App() {
 
       if (imageRequest && !generatedImage) {
         throw new Error(
-          data.error ||
-          data.reply ||
-          "لم تصل الصورة من الخادم."
+          data.error || data.reply || "لم تصل الصورة من الخادم."
         );
       }
 
@@ -308,7 +302,7 @@ export default function App() {
         throw new Error("لم يصل رد من الذكاء الاصطناعي");
       }
 
-      // إضافة الصورة إلى معرض الصور المستقل
+      // إضافة الصور إلى المعرض المستقل
       if (generatedImage) {
         setGallery(old => [
           {
@@ -355,13 +349,16 @@ export default function App() {
     }
   }
 
-  function startListening() {
+  // تشغيل الميكروفون والتأكد من الإذن
+  async function startListening() {
     const SpeechRecognition =
       window.SpeechRecognition ||
       window.webkitSpeechRecognition;
 
     if (!SpeechRecognition) {
-      setVoiceStatus("المتصفح لا يدعم التعرف على الصوت.");
+      setVoiceStatus(
+        "التعرف على الصوت غير مدعوم هنا. جرّب فتح التطبيق من Google Chrome."
+      );
       return;
     }
 
@@ -373,7 +370,40 @@ export default function App() {
     stopSpeaking();
 
     if (recognitionRef.current) {
-      recognitionRef.current.stop();
+      try {
+        recognitionRef.current.stop();
+      } catch {}
+      recognitionRef.current = null;
+    }
+
+    // طلب إذن الميكروفون
+    try {
+      if (
+        navigator.mediaDevices &&
+        navigator.mediaDevices.getUserMedia
+      ) {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: true
+        });
+
+        stream.getTracks().forEach(track => track.stop());
+      }
+    } catch (error) {
+      let message = "تعذر الوصول إلى الميكروفون.";
+
+      if (
+        error.name === "NotAllowedError" ||
+        error.name === "PermissionDeniedError"
+      ) {
+        message =
+          "إذن الميكروفون مرفوض. اسمح للتطبيق باستخدام الميكروفون من إعدادات الهاتف.";
+      } else if (error.name === "NotFoundError") {
+        message = "لم يتم العثور على ميكروفون متاح.";
+      }
+
+      setListening(false);
+      setVoiceStatus(message);
+      return;
     }
 
     const recognition = new SpeechRecognition();
@@ -383,9 +413,11 @@ export default function App() {
     recognition.interimResults = true;
 
     transcriptRef.current = "";
+    recognitionFailedRef.current = false;
     recognitionRef.current = recognition;
 
     recognition.onstart = () => {
+      recognitionFailedRef.current = false;
       setListening(true);
       setVoiceStatus("أنا أستمع إليك الآن...");
     };
@@ -414,12 +446,33 @@ export default function App() {
     };
 
     recognition.onerror = event => {
+      recognitionFailedRef.current = true;
       setListening(false);
-      setVoiceStatus("مشكلة في الميكروفون: " + event.error);
+
+      const errors = {
+        "not-allowed":
+          "إذن الميكروفون مرفوض. فعّل إذن الميكروفون للتطبيق من إعدادات الهاتف.",
+        "service-not-allowed":
+          "خدمة التعرف على الصوت غير مسموح بها. جرّب Google Chrome.",
+        "audio-capture":
+          "لم يتمكن الهاتف من الوصول إلى الميكروفون.",
+        "no-speech":
+          "لم أسمع صوتًا. اضغط على الميكروفون وتحدث بوضوح.",
+        "network":
+          "تعذر الاتصال بخدمة التعرف على الصوت. تحقق من الإنترنت."
+      };
+
+      setVoiceStatus(
+        errors[event.error] ||
+        ("تعذر تشغيل الميكروفون: " + event.error)
+      );
     };
 
     recognition.onend = () => {
       setListening(false);
+      recognitionRef.current = null;
+
+      if (recognitionFailedRef.current) return;
 
       const spokenText = transcriptRef.current.trim();
 
@@ -427,28 +480,38 @@ export default function App() {
         setInput("");
         sendMessage(spokenText);
       } else {
-        setVoiceStatus("انتهى الاستماع. حاول مرة أخرى.");
+        setVoiceStatus(
+          "لم يتم التقاط كلام. اضغط على الميكروفون وحاول مرة أخرى."
+        );
       }
-
-      recognitionRef.current = null;
     };
 
     try {
       recognition.start();
     } catch {
+      recognitionFailedRef.current = true;
+      recognitionRef.current = null;
       setListening(false);
-      setVoiceStatus("تعذر تشغيل الميكروفون.");
+      setVoiceStatus(
+        "لم يبدأ الميكروفون. أغلق التطبيق وافتحه مرة أخرى وتحقق من الإذن."
+      );
     }
   }
 
   function stopListening() {
-    recognitionRef.current?.stop();
+    try {
+      recognitionRef.current?.stop();
+    } catch {}
+
     setListening(false);
   }
 
   function toggleListening() {
-    if (listening) stopListening();
-    else startListening();
+    if (listening) {
+      stopListening();
+    } else {
+      startListening();
+    }
   }
 
   async function copyMessage(message, id) {
@@ -657,9 +720,7 @@ export default function App() {
 
                 <h1>معرض <span>الصور</span></h1>
 
-                <p>
-                  جميع الصور التي أنشأتها في مكان واحد.
-                </p>
+                <p>جميع الصور التي أنشأتها في مكان واحد.</p>
               </div>
 
               {gallery.length === 0 ? (
@@ -1056,4 +1117,4 @@ export default function App() {
       </main>
     </div>
   );
-    }
+}
